@@ -54,6 +54,8 @@ import io.github.kanylbullen.tung.core.parseReps
 import io.github.kanylbullen.tung.ui.common.PrimaryButton
 import io.github.kanylbullen.tung.ui.common.SecondaryButton
 import io.github.kanylbullen.tung.ui.common.exerciseDisplayName
+import io.github.kanylbullen.tung.ui.common.lastUsedText
+import io.github.kanylbullen.tung.ui.common.rememberNow
 import io.github.kanylbullen.tung.ui.theme.Tung
 import io.github.kanylbullen.tung.ui.theme.TungCorner
 import io.github.kanylbullen.tung.ui.workout.NumberInputSheet
@@ -137,6 +139,16 @@ fun RoutineDetailScreen(
                 }
             }
             if (!state.loading && !state.missing && !deleting) {
+                item(key = "last-used") {
+                    // When it was last done, as the rows on Home and the Routines tab say it.
+                    val now = rememberNow(intervalMillis = 60_000L)
+                    Text(
+                        lastUsedText(state.lastUsedAt, now),
+                        style = Tung.numbers.inline,
+                        color = Tung.colors.text,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+                    )
+                }
                 item(key = "start") {
                     // Start, like the row's on Home and the Routines tab: disabled while a
                     // workout is in progress, and for a routine with nothing to start.

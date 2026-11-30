@@ -39,7 +39,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import io.github.kanylbullen.tung.ui.resources.*
@@ -54,8 +57,8 @@ import io.github.kanylbullen.tung.ui.common.muscleLabel
 import io.github.kanylbullen.tung.ui.exercises.MuscleHeatMap
 
 /**
- * A routine as one list row: name on top, exercise count and when it was last
- * done below, and a Start button. [onClick] opens it for editing, where offered.
+ * A routine as one list row: name on top, when it was last done and the
+ * exercise count below, and a Start button. [onClick] opens it for editing, where offered.
  * Start is disabled for a routine with no exercises, whatever [startEnabled] says.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -75,10 +78,9 @@ fun RoutineRow(
     /** The muscles the routine works ([io.github.kanylbullen.tung.data.routineMuscles]): drawn as a small body before the name. */
     muscles: MuscleBreakdown? = null,
 ) {
-    val details = listOf(
-        pluralStringResource(Res.plurals.exercise_count, row.exerciseCount, row.exerciseCount),
-        lastUsedText(row.lastUsedAt, now),
-    ).joinToString(stringResource(Res.string.row_separator))
+    val lastUsed = lastUsedText(row.lastUsedAt, now)
+    val count = pluralStringResource(Res.plurals.exercise_count, row.exerciseCount, row.exerciseCount)
+    val separator = stringResource(Res.string.row_separator)
     val base = Modifier.fillMaxWidth()
     val selectLabel = stringResource(Res.string.routines_select)
     val interaction = when {
@@ -105,7 +107,17 @@ fun RoutineRow(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             RoutineName(row.name)
-            Text(details, style = Tung.numbers.inline, color = Tung.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // When it was last done is what picks the next routine, so it comes first, in the text
+            // colour; one line cut at its end, so on a narrow row it is the exercise count that goes.
+            val textColor = Tung.colors.text
+            val mutedColor = Tung.colors.muted
+            val details = remember(lastUsed, count, separator, textColor, mutedColor) {
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = textColor)) { append(lastUsed) }
+                    withStyle(SpanStyle(color = mutedColor)) { append(separator + count) }
+                }
+            }
+            Text(details, style = Tung.numbers.inline, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(12.dp))
         if (selected != null) {

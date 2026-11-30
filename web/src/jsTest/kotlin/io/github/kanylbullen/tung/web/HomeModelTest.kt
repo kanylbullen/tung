@@ -18,7 +18,7 @@ import kotlinx.datetime.TimeZone
 
 class HomeModelTest {
 
-    // Wednesday 2026-10-28 10:00 UTC, and the Monday of the week before.
+    // Wednesday 2026-10-28 10:00 UTC, and the Monday before the seven days that end on Friday the 30th.
     private val wednesday = 1_793_181_600_000L
     private val lastWeekMonday = wednesday - 9 * 86_400_000L
     private val today = LocalDate(2026, 10, 30)
@@ -47,7 +47,7 @@ class HomeModelTest {
         assertEquals(1, week.sets)
         assertEquals(500.0, week.lastWeek.volumeKg)
         assertEquals(true, week.bestOfRecentWeeks)
-        assertEquals(640.0, week.days[2].volumeKg, "Wednesday, Monday first")
+        assertEquals(640.0, week.days[4].volumeKg, "Wednesday, in the seven days ending Friday")
         assertEquals(3, progressSets(store()).size, "every set of a finished workout; core drops the unticked one")
     }
 

@@ -124,6 +124,8 @@ import io.github.kanylbullen.tung.ui.common.exerciseDisplayName
 import io.github.kanylbullen.tung.ui.common.localWeight
 import io.github.kanylbullen.tung.ui.common.rememberNow
 import io.github.kanylbullen.tung.ui.theme.Tung
+import io.github.kanylbullen.tung.data.RoutineSummaryRow
+import io.github.kanylbullen.tung.ui.routines.RoutineRow
 import io.github.kanylbullen.tung.ui.theme.TungCorner
 import io.github.kanylbullen.tung.voice.SpeechErrorKind
 import kotlinx.coroutines.flow.first
@@ -155,6 +157,8 @@ fun ActiveWorkoutScreen(
     onFinished: (workoutId: String, saved: Boolean) -> Unit,
     /** The workout was discarded from the menu (issue #81): nothing saved, back to Home. */
     onDiscarded: () -> Unit = {},
+    /** The empty workout gave way to a routine's workout: open that one in this one's place. */
+    onSwitchedToRoutine: (workoutId: String) -> Unit = {},
     /** "Ask the assistant" on words the voice grammar did not understand: the Assistant screen with them. */
     onAskAssistant: (String) -> Unit = {},
 ) {
@@ -163,6 +167,8 @@ fun ActiveWorkoutScreen(
     val discardedMessage = stringResource(Res.string.workout_discarded)
     val currentOnFinished by rememberUpdatedState(onFinished)
     val currentOnDiscarded by rememberUpdatedState(onDiscarded)
+    val currentOnSwitched by rememberUpdatedState(onSwitchedToRoutine)
+    val routineChoices by vm.routineChoices.collectAsStateWithLifecycle()
 
     // Between sets the phone lies on a bench; the screen must not sleep.
     KeepScreenOn()
@@ -175,6 +181,7 @@ fun ActiveWorkoutScreen(
                     currentOnFinished(event.workoutId, event.saved)
                 }
                 is ActiveWorkoutEvent.Discarded -> currentOnDiscarded()
+                is ActiveWorkoutEvent.SwitchedToRoutine -> currentOnSwitched(event.workoutId)
                 // Asked once, the first time a workout is on screen, for the ongoing notification and
                 // "Rest over". Denied is fine: the workout, the countdown and the buzz still work.
                 ActiveWorkoutEvent.AskForNotifications -> platform.askForNotifications()
@@ -525,6 +532,9 @@ fun ActiveWorkoutScreen(
                 onRestTimer = { restSheetFor = it },
                 onProgress = { progressFor = it.workoutExerciseId },
                 onAddExercise = onAddExercise,
+                // A workout logged after the fact keeps its time; a routine would start now.
+                routineChoices = if (loggedAfterTheFact) emptyList() else routineChoices,
+                onStartRoutine = vm::switchToRoutine,
             )
         }
     }
@@ -857,6 +867,7 @@ private fun RestControls(onSkip: () -> Unit, onAdd: () -> Unit) {
 
 private const val EMPTY_KEY = "empty"
 private const val ADD_EXERCISE_KEY = "add-exercise"
+private const val ROUTINES_KEY = "routines"
 
 private fun headerKey(workoutExerciseId: String) = "we-$workoutExerciseId"
 
@@ -873,6 +884,7 @@ private fun listKeys(state: ActiveWorkoutUiState): List<String> = buildList {
         add(addSetKey(exercise.workoutExerciseId))
     }
     add(ADD_EXERCISE_KEY)
+    if (state.exercises.isEmpty()) add(ROUTINES_KEY)
 }
 
 /**
@@ -936,6 +948,8 @@ private fun WorkoutList(
     onRestTimer: (ActiveExerciseUi) -> Unit,
     onProgress: (ActiveExerciseUi) -> Unit,
     onAddExercise: () -> Unit,
+    routineChoices: List<RoutineSummaryRow>,
+    onStartRoutine: (String) -> Unit,
 ) {
     // The set row a swipe has opened (its Delete revealed, issue #81): one at a
     // time, and closed by a scroll or by a tap on anything else in the list.
@@ -1019,6 +1033,26 @@ private fun WorkoutList(
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+        // Started empty by mistake? The routines are still here, and one replaces this workout.
+        if (state.exercises.isEmpty()) {
+            item(key = ROUTINES_KEY) {
+                if (routineChoices.isNotEmpty()) {
+                    val now = rememberNow(intervalMillis = 60_000L)
+                    Column {
+                        Text(
+                            stringResource(Res.string.workout_empty_routines),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Tung.colors.muted,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                        routineChoices.forEach { row ->
+                            RoutineRow(row = row, now = now, startEnabled = true, onStart = { onStartRoutine(row.id) })
+                        }
+                        Spacer(Modifier.height(24.dp))
+                    }
+                }
+            }
         }
     }
 }

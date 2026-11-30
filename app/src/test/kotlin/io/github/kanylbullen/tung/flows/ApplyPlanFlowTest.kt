@@ -136,7 +136,7 @@ class ApplyPlanFlowTest : FlowTest() {
         assertEquals(exercisesBefore, count("SELECT COUNT(*) FROM exercise"))
 
         // Home still offers a fresh start, not a workout to resume.
-        waitForText(str(Res.string.home_start_workout))
+        waitFor(homeStartButton())
         compose.onNode(hasText(str(Res.string.home_resume_workout))).assertDoesNotExist()
     }
 }

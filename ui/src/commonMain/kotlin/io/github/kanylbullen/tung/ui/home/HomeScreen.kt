@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kanylbullen.tung.ui.common.PrimaryButton
+import io.github.kanylbullen.tung.ui.common.SecondaryButton
 import io.github.kanylbullen.tung.ui.common.WorkoutRow
 import io.github.kanylbullen.tung.ui.common.durationText
 import io.github.kanylbullen.tung.ui.common.localVolume
@@ -113,7 +114,7 @@ fun HomeScreen(
                             )
                         }
                     }
-                    // "This week" once there is any history: the numbers are the content, so they come first.
+                    // The last seven days once there is any history: the numbers are the content, so they come first.
                     val week = state.week
                     if (week != null && state.recent.isNotEmpty()) {
                         ThisWeekSection(week, date)
@@ -165,7 +166,8 @@ fun HomeScreen(
                                 onDismiss = { confirmDiscard = false },
                             )
                         }
-                    } else {
+                    } else if (state.routines.isEmpty()) {
+                        // With no routine to start, an empty workout is the way in, and the big button.
                         PrimaryButton(
                             text = stringResource(Res.string.home_start_workout),
                             onClick = { vm.startOrResume(onOpenWorkout) },
@@ -221,6 +223,18 @@ fun HomeScreen(
                                 onClick = { onOpenRoutine(row.id) },
                                 compact = true,
                                 muscles = state.routineMuscles[row.id],
+                            )
+                        }
+                        // A workout almost always starts from a routine, so an empty one is the quiet way,
+                        // under them; the empty workout still offers the routines if this was a slip.
+                        if (state.activeWorkout == null) {
+                            SecondaryButton(
+                                text = stringResource(Res.string.home_start_empty),
+                                onClick = { vm.startOrResume(onOpenWorkout) },
+                                enabled = !state.loading,
+                                // The group is raised, so the button takes the page's colour to stand out from it.
+                                containerColor = Tung.colors.background,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
                             )
                         }
                     }
@@ -287,9 +301,9 @@ fun HomeScreen(
 
 /** The way to the in-app assistant: a plain row, like Programs on the Routines screen. */
 /**
- * "This week": the week's volume as the hero number with its counts, the
- * muscles it worked as the small body, and the seven days as bars. The hero
- * block is one semantics node ("This week, 9 870 kg, 3 workouts · 41 sets").
+ * "Last 7 days": their volume as the hero number with its counts, the
+ * muscles they worked as the small body, and the days as bars, today last.
+ * The hero block is one semantics node ("Last 7 days, 9 870 kg, 3 workouts · 41 sets").
  */
 @Composable
 private fun ThisWeekSection(week: WeekUi, today: LocalDate) {
@@ -339,7 +353,7 @@ private fun ThisWeekSection(week: WeekUi, today: LocalDate) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = Tung.colors.muted,
                 )
-                // An empty week says what last week was, so "0 kg" has something to stand next to; its own
+                // An empty span says what the seven days before it were, so "0 kg" has something to stand next to; its own
                 // line, since with the counts' line it wrapped at a large font scale.
                 val lastWeek = totals.lastWeek.takeIf { totals.workouts == 0 && it.workouts > 0 }
                 if (lastWeek != null) {

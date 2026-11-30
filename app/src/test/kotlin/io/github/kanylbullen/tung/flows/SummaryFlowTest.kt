@@ -112,7 +112,7 @@ class SummaryFlowTest : FlowTest() {
         waitFor(hasTestTag(SUMMARY_LIST_TAG))
 
         clickText(str(Res.string.summary_done))
-        waitForText(str(Res.string.home_start_workout))
+        waitFor(homeStartButton())
     }
 
     /** The same summary in the dark theme, for the screenshots. */
