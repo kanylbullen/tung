@@ -414,6 +414,8 @@ class ActiveWorkoutViewModel(
 
     /** Finishes the workout, at [endedAt] for one logged after the fact, else now. */
     fun finish(endedAt: Long? = null) = launch {
+        // Once one way out has begun (finish, discard, a switch to a routine), the others do nothing.
+        if (finishing.value) return@launch
         finishing.value = true
         setRest(null)
         // Directly as well: the screen leaves right after, and the collector goes with it.
@@ -425,30 +427,36 @@ class ActiveWorkoutViewModel(
     }
 
     /**
-     * Discards the workout (issue #81): deleted with its exercises and sets, a
-     * tombstone each, nothing saved; the rest timer and its alarm are cleared
-     * as on finish. The ongoing notification follows the database and goes.
-     */
-    /**
      * The empty workout was started by mistake, a routine was meant: this one
      * goes (it holds nothing) and the routine starts in its place, so there is
      * never a second workout in progress. Only while the workout has no
      * exercise and is not one logged after the fact (a routine starts now).
-     * A routine gone meanwhile leaves the screen as a discard does.
+     * A routine gone meanwhile leaves the screen as a discard does. Nothing
+     * happens before the workout is read (an unread workout looks empty).
      */
     fun switchToRoutine(routineId: String) = launch {
-        if (finishing.value || state.value.exercises.isNotEmpty() || loggedAfterTheFact.value) return@launch
+        val now = state.value
+        if (finishing.value || now.loading || now.missing || now.exercises.isNotEmpty() || loggedAfterTheFact.value) return@launch
         finishing.value = true
         if (commands.execute(Command.DeleteWorkout(workoutId)) !is CommandResult.Done) {
             finishing.value = false
             return@launch
         }
+        // A rest started before its last exercise was removed must not outlive the workout.
+        setRest(null)
+        restTimer.set(workoutId, null)
         pastWorkouts?.forget(workoutId)
         val started = commands.execute(Command.StartRoutine(routineId)).id(CommandIds.WORKOUT_ID)
         eventChannel.send(if (started != null) ActiveWorkoutEvent.SwitchedToRoutine(started) else ActiveWorkoutEvent.Discarded(workoutId))
     }
 
+    /**
+     * Discards the workout (issue #81): deleted with its exercises and sets, a
+     * tombstone each, nothing saved; the rest timer and its alarm are cleared
+     * as on finish. The ongoing notification follows the database and goes.
+     */
     fun discard() = launch {
+        if (finishing.value) return@launch
         finishing.value = true
         setRest(null)
         restTimer.set(workoutId, null)

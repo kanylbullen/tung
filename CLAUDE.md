@@ -306,7 +306,7 @@ exercise, most recently used first, `ActiveWorkoutViewModel.routineChoices`):
 a Start there is `switchToRoutine`, which deletes the empty workout and runs
 `StartRoutine`, so there is never a second workout in progress; not offered
 for a workout logged after the fact (`EmptyWorkoutRoutineFlowTest`). **A
-routine row says when it was last done first** ("6 days ago · 3
+routine row says when it was last done first** ("Last: 6 days ago · 3
 exercises", the when in the text colour and never the part a narrow row
 cuts), and the routine's page says it too, above Start. **A routine's name on a row is `RoutineName`**
 (`ui/common/RoutineName.kt`, the routine rows and the workout rows):

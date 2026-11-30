@@ -165,7 +165,7 @@
     <string name="duration_minutes">%1$d min</string>
     <string name="home_empty">No workouts yet. Start your first and it will show up here.</string>
     <string name="home_in_progress_since">In progress for %1$s</string>
-    <string name="home_muscles_description">Muscles worked this week: %1$s</string>
+    <string name="home_muscles_description">Muscles worked, last 7 days: %1$s</string>
     <string name="home_recent">Recent workouts</string>
     <string name="home_resume_workout">Resume workout</string>
     <string name="home_show_all">Show all</string>

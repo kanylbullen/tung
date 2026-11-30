@@ -41,8 +41,8 @@ import org.jetbrains.compose.web.dom.Text
 import org.jetbrains.compose.web.dom.Ul
 
 /**
- * Home, as the phone's: the wordmark, "This week" (the week's volume as the
- * hero number, workouts and sets, last week or "Best of the last 12 weeks",
+ * Home, as the phone's: the wordmark, "Last 7 days" (their volume as the
+ * hero number, workouts and sets, the 7 days before or "Best of the last 12 weeks",
  * the seven days as bars) once there is a finished workout, the workout in
  * progress, the three most recently used routines, and the recent workouts.
  * Everything is computed from the store in memory by core's rules.
@@ -136,7 +136,7 @@ private fun RoutineRow(routine: HomeRoutine, container: WebContainer) {
     }
 }
 
-/** "This week": the hero number, the counts, last week or the record line, and the days. */
+/** "Last 7 days": the hero number, the counts, the 7 days before or the record line, and the days. */
 @Composable
 private fun ThisWeekSection(week: ThisWeek, container: WebContainer) {
     val strings = container.strings
@@ -161,7 +161,7 @@ private fun ThisWeekSection(week: ThisWeek, container: WebContainer) {
     }
 }
 
-/** The seven days, Monday first: a trained day a bar in the accent scaled to the week's biggest day, an empty day a short mark, today outlined; one description for a screen reader. */
+/** The last seven days, today last: a trained day a bar in the accent scaled to the biggest day, an empty day a short mark, today outlined; one description for a screen reader. */
 @Composable
 private fun WeekStrip(week: ThisWeek, container: WebContainer) {
     val strings = container.strings

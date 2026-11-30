@@ -165,7 +165,7 @@
     <string name="duration_minutes">%1$d min</string>
     <string name="home_empty">Inga pass än. Starta ditt första så hamnar det här.</string>
     <string name="home_in_progress_since">Pågår sedan %1$s</string>
-    <string name="home_muscles_description">Muskler tränade den här veckan: %1$s</string>
+    <string name="home_muscles_description">Muskler tränade de senaste 7 dagarna: %1$s</string>
     <string name="home_recent">Senaste passen</string>
     <string name="home_resume_workout">Fortsätt pass</string>
     <string name="home_show_all">Visa alla</string>
