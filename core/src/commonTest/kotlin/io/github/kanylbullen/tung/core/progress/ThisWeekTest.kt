@@ -31,7 +31,7 @@ class ThisWeekTest {
         ProgressSet(exercise, workout, "$workout-$exercise", startedAt, 0, position, LoggedSet(kg, reps), completed)
 
     @Test
-    fun `the seven days end today, every one there with its workouts and sets and volume`() {
+    fun `the seven days end today and every one is there with its workouts and sets and volume`() {
         val first = LocalDate(2026, 10, 23)
         val sets = listOf(
             set("w1", at(first), 80.0, 8),
