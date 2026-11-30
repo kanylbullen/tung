@@ -5,9 +5,9 @@
     <!-- Navigation -->
 
     <!-- Home -->
-    <!-- Home's "This week" block: the hero number is the week's volume in kg, under it the counts, then the days. -->
-    <!-- The seven bars, for a screen reader: "Volume per day this week: Monday 3 020 kg, Wednesday 4 420 kg" or "…: nothing yet" -->
-    <!-- The small body on Home: "Muscles worked this week: chest 50 %, …" -->
+    <!-- Home's "Last 7 days" block: the hero number is their volume in kg, under it the counts, then the days. -->
+    <!-- The seven bars, for a screen reader: "Volume per day, last 7 days: Monday 3 020 kg, Wednesday 4 420 kg" or "…: nothing yet" -->
+    <!-- The small body on Home: "Muscles worked, last 7 days: chest 50 %, …" -->
     <!-- A finished workout's row without a routine and without exercises -->
 
     <!-- Workout list rows and stats -->

@@ -257,11 +257,18 @@ abstract class FlowTest {
         compose.onNode(field).performScrollTo().performTextReplacement(url)
     }
 
+    /**
+     * Home's way to an empty workout: the big "Start workout" with no routine
+     * yet, the quieter "Start an empty workout" under the routines once there are some.
+     */
+    protected fun homeStartButton(): SemanticsMatcher =
+        hasText(str(Res.string.home_start_workout)) or hasText(str(Res.string.home_start_empty))
+
     protected fun startWorkoutFromHome() {
         // The button is disabled until Home has read the database; a tap before that does nothing.
-        val start = hasText(str(Res.string.home_start_workout)) and isEnabled()
+        val start = homeStartButton() and isEnabled()
         waitFor(start)
-        compose.onNode(start).performClick()
+        compose.onNode(start).performScrollTo().performClick()
         waitForText(str(Res.string.workout_empty))
     }
 

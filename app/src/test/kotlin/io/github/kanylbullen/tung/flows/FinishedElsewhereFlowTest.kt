@@ -76,7 +76,7 @@ class FinishedElsewhereFlowTest : FlowTest() {
 
         nudgeFromWatch()
 
-        waitFor(hasText(str(Res.string.home_start_workout)) and isEnabled())
+        waitFor(homeStartButton() and isEnabled())
         screenshot("home")
     }
 

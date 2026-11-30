@@ -40,7 +40,7 @@ class SwedishFlowTest : FlowTest() {
 
     /**
      * The Routines tab in Swedish: the bottom bar (app's strings), the title,
-     * "+ Ny rutin", the Programs row and a row's "0 övningar · Aldrig" (ui's
+     * "+ Ny rutin", the Programs row and a row's "Aldrig · 0 övningar" (ui's
      * plural and separator) all in one language.
      */
     @Test
@@ -53,7 +53,7 @@ class SwedishFlowTest : FlowTest() {
         assertShown(hasText("Rutiner") and !isSelectable())
         assertShown(hasText("+ Ny rutin"))
         assertShown(hasText("Rutiner på fasta veckodagar eller rullande"))
-        assertShown(hasText("0 övningar · Aldrig"))
+        assertShown(hasText("Aldrig · 0 övningar"))
         screenshot("2-routines-sv")
     }
 }

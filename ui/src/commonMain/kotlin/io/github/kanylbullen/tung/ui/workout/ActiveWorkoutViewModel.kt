@@ -16,6 +16,7 @@ import io.github.kanylbullen.tung.core.nextCurrentAfterLogging
 import io.github.kanylbullen.tung.core.restSecondsFor
 import io.github.kanylbullen.tung.data.lastInputOf
 import io.github.kanylbullen.tung.data.PastWorkoutSettings
+import io.github.kanylbullen.tung.data.RoutineSummaryRow
 import io.github.kanylbullen.tung.data.WorkoutExerciseWithSets
 import io.github.kanylbullen.tung.data.WorkoutRepository
 import io.github.kanylbullen.tung.data.systemMillis
@@ -53,7 +54,18 @@ class ActiveWorkoutViewModel(
     private val clock: () -> Long = ::systemMillis,
     /** The workouts this device started from "Log past workout"; null where there is no such store. */
     private val pastWorkouts: PastWorkoutSettings? = null,
+    /** The routines, most recently used first, offered while the workout is empty. */
+    routines: Flow<List<RoutineSummaryRow>> = flowOf(emptyList()),
 ) : ViewModel() {
+
+    /**
+     * What an empty workout offers instead of adding exercises one by one: the
+     * few most recently used routines that have an exercise. A tap is
+     * [switchToRoutine].
+     */
+    val routineChoices: StateFlow<List<RoutineSummaryRow>> = routines
+        .map { rows -> rows.filter { it.exerciseCount > 0 }.take(ROUTINE_CHOICES) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
      * Whether this workout was started from "Log past workout" on this
@@ -402,6 +414,8 @@ class ActiveWorkoutViewModel(
 
     /** Finishes the workout, at [endedAt] for one logged after the fact, else now. */
     fun finish(endedAt: Long? = null) = launch {
+        // Once one way out has begun (finish, discard, a switch to a routine), the others do nothing.
+        if (finishing.value) return@launch
         finishing.value = true
         setRest(null)
         // Directly as well: the screen leaves right after, and the collector goes with it.
@@ -413,11 +427,36 @@ class ActiveWorkoutViewModel(
     }
 
     /**
+     * The empty workout was started by mistake, a routine was meant: this one
+     * goes (it holds nothing) and the routine starts in its place, so there is
+     * never a second workout in progress. Only while the workout has no
+     * exercise and is not one logged after the fact (a routine starts now).
+     * A routine gone meanwhile leaves the screen as a discard does. Nothing
+     * happens before the workout is read (an unread workout looks empty).
+     */
+    fun switchToRoutine(routineId: String) = launch {
+        val now = state.value
+        if (finishing.value || now.loading || now.missing || now.exercises.isNotEmpty() || loggedAfterTheFact.value) return@launch
+        finishing.value = true
+        if (commands.execute(Command.DeleteWorkout(workoutId)) !is CommandResult.Done) {
+            finishing.value = false
+            return@launch
+        }
+        // A rest started before its last exercise was removed must not outlive the workout.
+        setRest(null)
+        restTimer.set(workoutId, null)
+        pastWorkouts?.forget(workoutId)
+        val started = commands.execute(Command.StartRoutine(routineId)).id(CommandIds.WORKOUT_ID)
+        eventChannel.send(if (started != null) ActiveWorkoutEvent.SwitchedToRoutine(started) else ActiveWorkoutEvent.Discarded(workoutId))
+    }
+
+    /**
      * Discards the workout (issue #81): deleted with its exercises and sets, a
      * tombstone each, nothing saved; the rest timer and its alarm are cleared
      * as on finish. The ongoing notification follows the database and goes.
      */
     fun discard() = launch {
+        if (finishing.value) return@launch
         finishing.value = true
         setRest(null)
         restTimer.set(workoutId, null)
@@ -518,6 +557,8 @@ class ActiveWorkoutViewModel(
     }
 
     private companion object {
+        /** How many routines an empty workout offers. */
+        const val ROUTINE_CHOICES = 5
         const val KEY_ENDS_AT = "rest_ends_at"
         const val KEY_DURATION = "rest_duration"
         const val KEY_TOUCHED = "last_touched_exercise"

@@ -276,26 +276,39 @@ both "Last: 80 × 8" and the pre-fill of new sets.
 
 `ui/home/` in the `ui/` module (`TungNavRoot` builds `HomeViewModel` with today, the zone and the rest timer's clearing from `TungServices`, so the ViewModel has no `java.time` or `RestTimerController` of its own): the wordmark (`Tung.numbers.wordmark`: Archivo at its widest
 and heaviest, `archivoWideFamily()` in `ui/theme/Type.kt` (the `ui/` module), which only the wordmark
-and the hero number use), then, once there is a finished workout, **"This
-week"** (`ThisWeekSection`): the week's volume as the hero number
-(`Tung.numbers.hero`, 64 sp, smaller for a longer number), "3 workouts ·
-41 sets" (or "No workout yet this week · Last week 2 430 kg", from
-`ThisWeek.lastWeek`), "Best of the last 12 weeks" in the accent when it is, the
-muscles the week's sets worked as the small body (`MuscleHeatMap` at 112 dp
-over core's `muscleBreakdown`, like the summary's), and the seven days as
-bars (`WeekStrip`: Monday first, a trained day in the accent scaled to the
-week's biggest day, an empty day a short mark, today outlined; one
-semantics node naming the trained days). The numbers are core's
-`thisWeek(sets, today, zone)` (`core/progress/ThisWeek.kt`, `ThisWeekTest`:
-every day present, workouts counted once per day, logged sets only, the
-date in the zone, and `bestOfRecentWeeks` = strictly more volume than each
-of the eleven weeks before, at least one of which had a workout), computed
-in `HomeViewModel` on
-`Dispatchers.Default` from `WorkoutRepository.observeProgressSets()`. Then
-Start workout (or Resume with its menu), "Today" when a program is active,
-the three routines as one raised group (`RoutineRow(compact = true)`: a
-56 dp row with an outlined 40 dp Start), Recent workouts, and the
-Assistant's row. **A routine's name on a row is `RoutineName`**
+and the hero number use), then, once there is a finished workout, **"Last
+7 days"** (`ThisWeekSection`): a rolling week, the seven days ending today,
+so a Monday never shows an empty week after a busy one. Their volume as the
+hero number (`Tung.numbers.hero`, 64 sp, smaller for a longer number), "3
+workouts · 41 sets" (or "No workout in the last 7 days · The 7 days before
+2 430 kg", from `ThisWeek.lastWeek`), "Best of the last 12 weeks" in the
+accent when it is, the muscles those sets worked as the small body
+(`MuscleHeatMap` at 112 dp over core's `muscleBreakdown`, like the
+summary's), and the seven days as bars (`WeekStrip`: today last, a trained
+day in the accent scaled to the biggest day, an empty day a short mark,
+today outlined; one semantics node naming the trained days). The numbers
+are core's `thisWeek(sets, today, zone)` (`core/progress/ThisWeek.kt`,
+`ThisWeekTest`: every day present, workouts counted once per day, logged
+sets only, the date in the zone, and `bestOfRecentWeeks` = strictly more
+volume than each of the eleven seven-day spans before, at least one of
+which had a workout; the web's Home uses the same), computed in
+`HomeViewModel` on `Dispatchers.Default` from
+`WorkoutRepository.observeProgressSets()`. Then Resume (with its menu) while
+a workout is in progress, "Today" when a program is active, the three
+routines as one raised group (`RoutineRow(compact = true)`: a 56 dp row with
+an outlined 40 dp Start), Recent workouts, and the Assistant's row. **A
+workout almost always starts from a routine**, so with routines the way to
+an empty one is a secondary "Start an empty workout" at the bottom of the
+routine group, and the big "Start workout" is there only while there is no
+routine (`FlowTest.homeStartButton` matches either). **An empty workout
+offers the routines** ("Or start a routine instead", up to five with an
+exercise, most recently used first, `ActiveWorkoutViewModel.routineChoices`):
+a Start there is `switchToRoutine`, which deletes the empty workout and runs
+`StartRoutine`, so there is never a second workout in progress; not offered
+for a workout logged after the fact (`EmptyWorkoutRoutineFlowTest`). **A
+routine row says when it was last done first** ("Last: 6 days ago · 3
+exercises", the when in the text colour and never the part a narrow row
+cuts), and the routine's page says it too, above Start. **A routine's name on a row is `RoutineName`**
 (`ui/common/RoutineName.kt`, the routine rows and the workout rows):
 everything up to the last `core.ROUTINE_NAME_SEPARATOR` (" · ", the one
 constant the import builds names with) is drawn muted, so an imported
@@ -2741,12 +2754,12 @@ grammar, the phone's `voiceAction` rules; no hands-free mode yet).
 - **Home and History** (`ui/HomeScreen.kt`, `home/HomeModel.kt`,
   `ui/HistoryScreen.kt`): a bottom bar switches them by the location's
   hash (`#/`, `#/history`), so back and forward work and a link opens a
-  tab. Home is the phone's: "This week" from core's `thisWeek` over
-  `progressSets(store)` (the hero number, workouts and sets or last week,
+  tab. Home is the phone's: "Last 7 days" from core's `thisWeek` over
+  `progressSets(store)` (the hero number, workouts and sets or the 7 days before,
   "Best of the last 12 weeks", the seven days as bars), the workout in
   progress (read-only until the web has a workout screen), the three most
-  recently used routines and the three latest workouts. "This week" is the
-  browser's local week: kotlinx-datetime needs a time-zone database in
+  recently used routines and the three latest workouts. The seven days are the
+  browser's local days: kotlinx-datetime needs a time-zone database in
   the browser, `@js-joda/timezone`'s ten-year range, loaded in `Main.kt`.
   `HomeModelTest`.
 - **Commands** (`store/WebCommandStore.kt`): every change to training data

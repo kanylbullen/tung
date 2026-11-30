@@ -30,11 +30,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 
 /**
- * The seven days of this week, Monday first, as bars of the day's logged
- * volume: a trained day in the accent, the tallest the week's biggest day, an
- * empty day a short mark in the border colour, and [today] outlined so the
- * week has a cursor. One semantics node: a screen reader hears the trained
- * days with their volume ("Volume per day this week: Monday 3 020 kg, …").
+ * The last seven days, today last, as bars of the day's logged volume: a
+ * trained day in the accent, the tallest the span's biggest day, an empty day
+ * a short mark in the border colour, and [today] outlined so the strip has a
+ * cursor. One semantics node: a screen reader hears the trained days with
+ * their volume ("Volume per day, last 7 days: Monday 3 020 kg, …").
  */
 @Composable
 fun WeekStrip(days: List<WeekDay>, today: LocalDate, modifier: Modifier = Modifier) {

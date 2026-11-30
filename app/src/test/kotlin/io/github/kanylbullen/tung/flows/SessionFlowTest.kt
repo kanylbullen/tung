@@ -146,7 +146,7 @@ class SessionFlowTest : FlowTest() {
         clickInDialog(str(Res.string.workout_finish_confirm))
 
         waitForText(str(Res.string.home_empty))
-        assertShown(hasText(str(Res.string.home_start_workout)))
+        assertShown(homeStartButton())
         screenshot("2-home-empty-again")
 
         assertEquals(str(Res.string.workout_discarded), ShadowToast.getTextOfLatestToast())
@@ -168,7 +168,7 @@ class SessionFlowTest : FlowTest() {
 
         clickDescription(str(Res.string.action_back))
         waitForText(str(Res.string.home_resume_workout))
-        compose.onNode(hasText(str(Res.string.home_start_workout))).assertDoesNotExist()
+        compose.onNode(homeStartButton()).assertDoesNotExist()
         screenshot("1-home-resume")
 
         compose.activityRule.scenario.recreate()

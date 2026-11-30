@@ -72,7 +72,7 @@ data class TodayUi(
 )
 
 /**
- * Home's "This week": the week's days and totals (core's [thisWeek]) and the
+ * Home's "Last 7 days": the days and totals (core's [thisWeek]) and the
  * muscles its logged sets worked (core's [muscleBreakdown] over the catalogue).
  */
 data class WeekUi(val week: ThisWeek, val muscles: MuscleBreakdown)
@@ -139,7 +139,7 @@ class HomeViewModel(
         }
     }.distinctUntilChanged()
 
-    /** This week's days, totals and muscles, computed off the main thread from every counted set. */
+    /** The last seven days' totals and muscles, computed off the main thread from every counted set. */
     private val week: Flow<WeekUi> = combine(
         workouts.observeProgressSets(),
         flow { emit(catalogueMuscles.index()) },

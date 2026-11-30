@@ -31,6 +31,8 @@ data class RoutineDetailUiState(
     val loading: Boolean = true,
     val missing: Boolean = false,
     val name: String = "",
+    /** When it was last started, for "Last: 6 days ago"; null when never. */
+    val lastUsedAt: Long? = null,
     val exercises: List<RoutineExerciseUi> = emptyList(),
     /** No workout is in progress (issue #81); Start also needs an exercise. */
     val canStart: Boolean = false,
@@ -58,6 +60,7 @@ class RoutineDetailViewModel(
             RoutineDetailUiState(
                 loading = false,
                 name = routine.name,
+                lastUsedAt = routine.lastUsedAt,
                 canStart = active == null,
                 muscles = routineMuscles(exercises.map { it.exercise.id to it.routineExercise.targetSets }, index),
                 exercises = exercises.map { e ->

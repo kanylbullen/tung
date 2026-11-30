@@ -478,6 +478,7 @@ fun TungNavRoot(
                         restTimer = services.restTimer,
                         savedState = createSavedStateHandle(),
                         pastWorkouts = services.pastWorkouts,
+                        routines = services.routineRepository.observeRoutines(),
                     )
                 }
                 val assistantConfigured by remember { services.aiSettings.config.map { it.configured } }
@@ -501,6 +502,7 @@ fun TungNavRoot(
                         }
                     },
                     onDiscarded = { nav.popBackStack(Routes.HOME, inclusive = false) },
+                    onSwitchedToRoutine = { newId -> nav.navigate(Routes.workout(newId)) { popUpTo(Routes.HOME) } },
                     onAskAssistant = { text -> nav.navigate(Routes.assistant(text)) },
                 )
             }

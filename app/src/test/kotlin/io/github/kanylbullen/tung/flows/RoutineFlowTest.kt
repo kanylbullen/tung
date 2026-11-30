@@ -26,7 +26,7 @@ class RoutineFlowTest : FlowTest() {
     private fun exerciseCount(n: Int): String = plural(Res.plurals.exercise_count, n, n)
 
     private fun routineDetails(exercises: Int, last: String): String =
-        exerciseCount(exercises) + str(Res.string.row_separator) + last
+        last + str(Res.string.row_separator) + exerciseCount(exercises)
 
     /**
      * Someone benches 80 × 8 twice, finishes, taps "Save as routine" on the

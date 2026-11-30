@@ -138,6 +138,9 @@ sealed interface ActiveWorkoutEvent {
     /** The workout was discarded from its menu (issue #81): deleted, nothing saved; the screen leaves for Home. */
     data class Discarded(val workoutId: String) : ActiveWorkoutEvent
 
+    /** The empty workout gave way to a routine's ([ActiveWorkoutViewModel.switchToRoutine]): open [workoutId] instead. */
+    data class SwitchedToRoutine(val workoutId: String) : ActiveWorkoutEvent
+
     /** The first rest timer started: ask for the notification permission (Android 13+), once. */
     data object AskForNotifications : ActiveWorkoutEvent
 }
