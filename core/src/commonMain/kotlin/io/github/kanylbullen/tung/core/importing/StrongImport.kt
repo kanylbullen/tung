@@ -27,9 +27,13 @@ import kotlin.math.roundToLong
  * them). `Workout #` is not used: it is a running number that changes when
  * an earlier workout is deleted, and the ids must survive a later export.
  * `Set Order` values `W`, `D`, `F` are imported as ordinary sets and counted
- * under `warm-up`, `drop`, `failure`; non-set markers such as `Rest Timer`
- * are skipped and counted. Rows with `Distance` or `Seconds` and no reps are
- * skipped as [SkipReason.CARDIO]. Missing or unparseable workout durations
+ * under `warm-up`, `drop`, `failure`. A `Rest Timer` row is not a set: it is
+ * left out without a skip reason (it is in [SetRowAccount.skipped] only), so
+ * the preview does not report every rest as a set that could not be read.
+ * Any other marker is skipped as [SkipReason.SET_UNREADABLE]. Rows with a
+ * distance or `Seconds` and no reps are skipped as [SkipReason.CARDIO]; the
+ * distance column is found by its prefix, since its unit varies
+ * (`Distance`, `Distance (meters)`, `Distance (miles)`). Missing or unparseable workout durations
  * fall back to 1 hour.
  *
  * Strong exports carry neither routines nor a custom-exercise list, so
@@ -45,6 +49,7 @@ object StrongImport : ImportAdapter {
 
     private const val LBS_TO_KG = 0.45359237
     private const val DEFAULT_DURATION_MILLIS = 3_600_000L
+    private const val REST_TIMER = "Rest Timer"
 
     private val requiredCommon = listOf("Date", "Workout Name", "Exercise Name", "Set Order", "Reps")
     private val durationPart = Regex("([0-9]+)\\s*([hms])", RegexOption.IGNORE_CASE)
@@ -157,7 +162,7 @@ object StrongImport : ImportAdapter {
 
         private val durationColumn = if (table.has("Duration (sec)")) "Duration (sec)" else "Duration"
         private val durationInSeconds = durationColumn == "Duration (sec)"
-        private val distanceColumn = if (table.has("Distance (meters)")) "Distance (meters)" else "Distance"
+        private val distanceColumn = table.header.firstOrNull { it.startsWith("Distance") } ?: "Distance"
         private val weightColumn: String
         private val weightInLbs: Boolean
 
@@ -276,8 +281,8 @@ object StrongImport : ImportAdapter {
                     setOrder.equals("F", ignoreCase = true) -> "failure"
                     setOrder.toIntOrNull() != null -> null
                     else -> {
-                        // Non-set marker such as "Rest Timer".
-                        skip(SkipReason.SET_UNREADABLE)
+                        // A rest between sets is not a set the import lost: no skip reason.
+                        if (!setOrder.equals(REST_TIMER, ignoreCase = true)) skip(SkipReason.SET_UNREADABLE)
                         setRowsSkipped++
                         continue
                     }

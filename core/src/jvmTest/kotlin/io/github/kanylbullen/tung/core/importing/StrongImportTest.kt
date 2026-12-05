@@ -97,16 +97,32 @@ class StrongImportTest {
     }
 
     @Test
-    fun nonSetMarkersCardioAndZeroRepSetsAreSkippedAndCounted() {
+    fun cardioAndZeroRepSetsAreSkippedAndCountedAndARestTimerIsNoSkippedSet() {
+        // The rest timer row is in the row account but has no skip reason.
         assertEquals(
             mapOf(
                 SkipReason.CARDIO to 1,
                 SkipReason.SET_WITHOUT_REPS to 1,
-                SkipReason.SET_UNREADABLE to 1,
             ),
             bundle.skipped,
         )
         assertEquals(SetRowAccount(read = 9, used = 6, skipped = 3), bundle.setRows)
+    }
+
+    @Test
+    fun anUnknownMarkerIsUnreadableAndADistanceInMilesIsCardio() {
+        val csv = """
+            Workout #,Date,Workout Name,Duration (sec),Exercise Name,Set Order,Weight (lbs),Reps,Distance (miles),Seconds,Notes,Workout Notes,RPE
+            1,2024-06-01 10:00:00,Mixed,1800,Squat (Barbell),1,225,5,0,0,,,
+            1,2024-06-01 10:00:00,Mixed,1800,Squat (Barbell),Note,0,0,0,0,,,
+            1,2024-06-01 10:00:00,Mixed,1800,Squat (Barbell),rest timer,0,0,0,120,,,
+            1,2024-06-01 10:00:00,Mixed,1800,Running,1,0,0,3.1,0,,,
+        """.trimIndent()
+        assertTrue(StrongImport.recognises(csv))
+        val parsed = StrongImport.parse(csv, zone)
+        assertEquals(listOf(102.0 to 5), parsed.workouts.single().exercises.single().sets.map { it.weightKg to it.reps })
+        assertEquals(mapOf(SkipReason.CARDIO to 1, SkipReason.SET_UNREADABLE to 1), parsed.skipped)
+        assertEquals(SetRowAccount(read = 4, used = 1, skipped = 3), parsed.setRows)
     }
 
     @Test
