@@ -2,7 +2,6 @@ package io.github.kanylbullen.tung.wear
 
 import android.content.Context
 import android.util.Log
-import com.google.android.gms.wearable.Wearable
 import io.github.kanylbullen.tung.core.wear.WatchProtocol
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -49,24 +48,8 @@ const val NUDGE_TIMEOUT_MILLIS = 5_000L
  */
 class DataLayerPhoneNudger(context: Context) : PhoneNudger {
     private val appContext = context.applicationContext
-    private val messageClient by lazy { Wearable.getMessageClient(appContext) }
-    private val nodeClient by lazy { Wearable.getNodeClient(appContext) }
 
-    override suspend fun nudge(): Boolean {
-        val nodes = nodeClient.connectedNodes.awaitResult()
-        var delivered = false
-        for (node in nodes) {
-            try {
-                messageClient.sendMessage(node.id, WatchProtocol.SYNC_PATH, ByteArray(0)).awaitResult()
-                delivered = true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not nudge ${node.displayName}", e)
-            }
-        }
-        return delivered
-    }
+    override suspend fun nudge(): Boolean = sendToConnectedNodes(appContext, WatchProtocol.SYNC_PATH, ByteArray(0), TAG)
 }
 
 private const val TAG = "PhoneSyncNudge"
