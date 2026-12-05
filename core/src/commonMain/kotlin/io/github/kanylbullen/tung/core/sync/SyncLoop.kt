@@ -18,7 +18,12 @@ sealed interface SyncResult {
     /** No server or no token: nothing to do. */
     data object NotSignedIn : SyncResult
 
-    data class Failed(val failure: SyncFailure) : SyncResult
+    /**
+     * The sync stopped on [failure]. [pushed] rows had gone up and been applied before it did
+     * (an earlier chunk, or the push before a pull that failed): the next sync does not carry
+     * them again, so a caller that acts on pushed rows must do so here (issue #254).
+     */
+    data class Failed(val failure: SyncFailure, val pushed: Int = 0) : SyncResult
 }
 
 /** The device's log, as sync sees it: Room on the phone and the watch, memory and IndexedDB in the browser. */
@@ -117,10 +122,10 @@ class SyncLoop(
     private suspend fun runSync(): SyncResult {
         val baseUrl = session.serverUrl() ?: return SyncResult.NotSignedIn
         val token = session.token() ?: return SyncResult.NotSignedIn
+        var pushed = 0
         return try {
             val changes = local.readDirty()
             var cursor = session.cursor()
-            var pushed = 0
             var applied = 0
             var last: SyncResponse? = null
             suspend fun exchange(request: SyncRequest) {
@@ -142,7 +147,7 @@ class SyncLoop(
             } else {
                 session.recordFailure(failed.failure)
             }
-            SyncResult.Failed(failed.failure)
+            SyncResult.Failed(failed.failure, pushed)
         }
     }
 

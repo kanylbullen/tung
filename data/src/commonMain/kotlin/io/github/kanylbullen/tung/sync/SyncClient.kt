@@ -300,6 +300,7 @@ enum class DeleteAccountOutcome {
  *   that failed with a 5xx or an I/O error; a 4xx is never retried.
  * @param onSignedOut called after a 401 has cleared the token.
  * @param onPushed called after a sync that carried this device's changes up,
+ *   also one that failed after some of them had gone up (issue #254),
  *   and awaited before [syncOnce] returns, so a WorkManager job keeps the
  *   process until it is done: a standalone watch nudges the paired phone
  *   there (issue #249). It should bound its own time; what it throws is
@@ -376,7 +377,15 @@ class SyncClient(
      * recorded in [SyncSettings]; a 401 signs the device out.
      */
     suspend fun syncOnce(): SyncResult = withContext(ioDispatcher) {
-        loop.syncOnce().also { if (it is SyncResult.Success && it.pushed > 0) afterPush() }
+        loop.syncOnce().also { result ->
+            // A sync that failed after a chunk went up counts too: its retry has nothing left to push (issue #254).
+            val pushed = when (result) {
+                is SyncResult.Success -> result.pushed
+                is SyncResult.Failed -> result.pushed
+                SyncResult.NotSignedIn -> 0
+            }
+            if (pushed > 0) afterPush()
+        }
     }
 
     private suspend fun afterPush() {

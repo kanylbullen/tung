@@ -110,4 +110,16 @@ class SyncLoopTest {
         assertNull(session.lastSuccess)
         assertEquals(SyncResult.NotSignedIn, loop(FakeLocal(), session, Script()).syncOnce())
     }
+
+    @Test
+    fun aFailureAfterAChunkSaysHowMuchWentUp() = runTest {
+        val sets = List(SYNC_MAX_ROWS + 1) { SyncSet("s$it", "we", it, 0.0, 1, true, 1) }
+        val session = FakeSession()
+        val transport = Script(answer(5), SyncReply.Status(400))
+        val result = loop(FakeLocal(SyncChanges(sets = sets)), session, transport).syncOnce()
+        assertEquals(SyncResult.Failed(SyncFailure.REJECTED, pushed = SYNC_MAX_ROWS), result)
+        // The first chunk's cursor is kept; the failure is recorded.
+        assertEquals(5L, session.cursor)
+        assertEquals(SyncFailure.REJECTED, session.lastFailure)
+    }
 }
