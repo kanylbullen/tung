@@ -68,9 +68,11 @@ class SyncClientTest {
         )
         val tokens = MemoryTokenStore(fake.token)
         var signedOutCalls = 0
+        var pushedCalls = 0
         val client = SyncClient(
             SyncStore(db), settings, tokens, syncHttpClient(),
             clock = { now }, retryDelaysMillis = listOf(10L, 10L), onSignedOut = { signedOutCalls++ },
+            onPushed = { pushedCalls++ },
         )
 
         init {
@@ -281,9 +283,8 @@ class SyncClientTest {
         assertEquals(phone.tokens.token, fake.token)
     }
 
-    @Test
-    fun aRequestIsChunkedAtTheProtocolsMaximum() {
-        val phone = Device()
+    /** One row over a chunk on [phone]: a workout, its exercise and SYNC_MAX_ROWS sets. Returns the ids of the first two. */
+    private fun overOneChunk(phone: Device): Pair<String, String> {
         val (workoutId, workoutExerciseId) = runBlocking {
             val workoutId = phone.workouts.startOrResumeWorkout()
             workoutId to phone.workouts.addExercise(workoutId, bench, sets = 1)
@@ -306,6 +307,13 @@ class SyncClientTest {
                 endTransaction()
             }
         }
+        return workoutId to workoutExerciseId
+    }
+
+    @Test
+    fun aRequestIsChunkedAtTheProtocolsMaximum() {
+        val phone = Device()
+        val (workoutId, workoutExerciseId) = overOneChunk(phone)
         val local = SYNC_MAX_ROWS + 2 // the workout, its exercise, the pre-filled set and the bulk sets
         assertEquals(local, phone.dirtyRows())
 
@@ -319,6 +327,36 @@ class SyncClientTest {
         assertEquals(SYNC_MAX_ROWS.toLong(), second.cursor)
         assertEquals(fake.cursor, runBlocking { phone.settings.cursor() })
         assertEquals(0, phone.dirtyRows())
+    }
+
+    /** Issue #254: the retry has nothing left to push, so the failed sync is the one that must tell. */
+    @Test
+    fun aSyncThatFailsAfterAChunkWentUpStillReportsThePush() {
+        val phone = Device()
+        overOneChunk(phone)
+        // The first chunk is taken; the second request is refused.
+        fake.failStatus = 400
+        fake.duringSync = { fake.failNext = 1 }
+
+        assertEquals(SyncResult.Failed(SyncFailure.REJECTED, pushed = SYNC_MAX_ROWS), phone.sync())
+        assertEquals(1, phone.pushedCalls)
+        assertEquals(2, phone.dirtyRows())
+
+        // The next sync carries only the rest up, and tells again.
+        fake.duringSync = {}
+        assertEquals(SyncResult.Success(pushed = 2, applied = 0), phone.sync())
+        assertEquals(2, phone.pushedCalls)
+    }
+
+    @Test
+    fun aSyncThatFailsBeforeAnythingWentUpDoesNotReportAPush() {
+        val phone = Device()
+        phone.finishedWorkout()
+        fake.failStatus = 400
+        fake.failNext = 1
+
+        assertEquals(SyncResult.Failed(SyncFailure.REJECTED), phone.sync())
+        assertEquals(0, phone.pushedCalls)
     }
 
     @Test
