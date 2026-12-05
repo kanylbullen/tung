@@ -20,6 +20,8 @@ import io.github.kanylbullen.tung.flows.FlowTestApp
 import io.github.kanylbullen.tung.sync.FakeSyncServer
 import io.github.kanylbullen.tung.sync.WorkManagerSyncScheduler
 import kotlinx.coroutines.flow.first
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -121,5 +123,42 @@ class WatchSyncNudgeTest {
         val until = System.currentTimeMillis() + 5_000
         while (nowWork().size == before && System.currentTimeMillis() < until) Thread.sleep(20)
         assertEquals(before + 1, nowWork().size)
+    }
+
+    /** Issue #256: the callback thread also delivers commands, so it never waits out a slow sync. */
+    @Test
+    fun aSlowSyncIsNotWaitedForAndStillLands() = runBlocking {
+        signIn()
+        val workouts = app.container.workoutRepository
+        val workoutId = checkNotNull(app.container.commands.execute(Command.StartWorkout()).id(CommandIds.WORKOUT_ID))
+        assertTrue(app.container.syncAccount.syncNow() is SyncResult.Success)
+        val stored = fake.stored(SyncTable.WORKOUTS, workoutId)?.row as SyncWorkout
+        fake.put(SyncChanges(workouts = listOf(stored.copy(endedAt = stored.updatedAt + 60_000, updatedAt = stored.updatedAt + 60_000))).entries().single())
+        val until0 = System.currentTimeMillis() + 5_000
+        while (nowWork().isEmpty() && System.currentTimeMillis() < until0) Thread.sleep(20)
+        val queued = nowWork().size
+
+        // The server holds the answer back until the test lets it go.
+        val release = CountDownLatch(1)
+        fake.duringSync = { release.await(30, TimeUnit.SECONDS) }
+        try {
+            val started = System.currentTimeMillis()
+            val result = syncForWatch(app.container.syncAccount, app.container.appScope, waitMillis = 200)
+            val waited = System.currentTimeMillis() - started
+
+            assertNull(result)
+            assertTrue("waited $waited ms", waited < 5_000)
+            // The process may stop under the sync still running: WorkManager has one as well.
+            assertEquals(queued + 1, nowWork().size)
+            assertNotNull(workouts.observeActiveWorkout().first())
+        } finally {
+            fake.duringSync = {}
+            release.countDown()
+        }
+
+        // The sync that was not waited for carries on and brings the finish.
+        val until = System.currentTimeMillis() + 10_000
+        while (workouts.observeActiveWorkout().first() != null && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertNull(workouts.observeActiveWorkout().first())
     }
 }
