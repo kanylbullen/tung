@@ -110,4 +110,34 @@ class PhoneSyncNudgeTest {
         assertEquals(0, nudges.get())
         assertTrue(fake.syncRequests.isEmpty())
     }
+
+    /** Issue #258: a set logged every few seconds must not make the phone sync each time. */
+    @Test
+    fun duringAWorkoutNudgesAreHalfAMinuteApartAndAFinishGoesAtOnce() = runBlocking {
+        var now = 1_000L
+        val pacer = NudgePacer(minGapMillis = 30_000, now = { now })
+
+        // The first push of a workout nudges; pushes right after it do not.
+        assertTrue(nudgePhonePaced(pacer, workoutInProgress = true, nudger))
+        now += 5_000
+        assertEquals(false, nudgePhonePaced(pacer, workoutInProgress = true, nudger))
+        now += 24_999
+        assertEquals(false, nudgePhonePaced(pacer, workoutInProgress = true, nudger))
+        assertEquals(1, nudges.get())
+
+        // Half a minute after the last one sent, the next push nudges again.
+        now += 1
+        assertTrue(nudgePhonePaced(pacer, workoutInProgress = true, nudger))
+        assertEquals(2, nudges.get())
+
+        // The finish: no workout in progress any more, so it goes whatever the gap.
+        now += 2_000
+        assertTrue(nudgePhonePaced(pacer, workoutInProgress = false, nudger))
+        assertEquals(3, nudges.get())
+
+        // A workout started right after it waits out the gap from that nudge.
+        now += 2_000
+        assertEquals(false, nudgePhonePaced(pacer, workoutInProgress = true, nudger))
+        assertEquals(3, nudges.get())
+    }
 }

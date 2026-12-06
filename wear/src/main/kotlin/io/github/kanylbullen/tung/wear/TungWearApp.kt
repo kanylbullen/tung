@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -15,6 +16,7 @@ import io.github.kanylbullen.tung.data.TungContainer
 import io.github.kanylbullen.tung.data.TungHost
 import io.github.kanylbullen.tung.sync.runForegroundSync
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -25,8 +27,18 @@ import kotlinx.coroutines.launch
  */
 class TungWearApp : Application(), Configuration.Provider, TungHost {
     override val container: TungContainer by lazy {
-        // A sync that carried this watch's changes up tells the phone to sync now (#249).
-        TungContainer(this, startedBy = StartedBy.WATCH, onSyncPushed = { nudgePhone(DataLayerPhoneNudger(this)) })
+        // A sync that carried this watch's changes up tells the phone to sync now (#249), at most
+        // every half minute while a workout is in progress (#258).
+        val nudger = DataLayerPhoneNudger(this)
+        val pacer = NudgePacer(now = SystemClock::elapsedRealtime)
+        TungContainer(
+            this,
+            startedBy = StartedBy.WATCH,
+            onSyncPushed = {
+                val inProgress = container.workoutRepository.observeActiveWorkout().first() != null
+                nudgePhonePaced(pacer, inProgress, nudger)
+            },
+        )
     }
 
     /** Standalone mode's backend, one per process: the screens and the Ongoing Activity share its current-set selection. */
