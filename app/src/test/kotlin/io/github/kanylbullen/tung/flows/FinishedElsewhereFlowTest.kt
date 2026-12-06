@@ -96,4 +96,24 @@ class FinishedElsewhereFlowTest : FlowTest() {
         screenshot("2-summary")
         assertNull(runBlocking { app.container.workoutRepository.observeActiveWorkout().first() })
     }
+
+    /** Issue #255: the workout screen only acts while shown, so the picker on top of it has to leave too. */
+    @Test
+    fun aWorkoutFinishedOnTheWatchClosesTheExercisePicker() {
+        val workoutId = signInAndStart()
+        clickText(str(Res.string.workout_add_exercise))
+        searchPicker("bench")
+        screenshot("1-picker-open")
+
+        val stored = fake.stored(SyncTable.WORKOUTS, workoutId)?.row as SyncWorkout
+        val at = stored.updatedAt + 60_000
+        fake.put(SyncChanges(workouts = listOf(stored.copy(endedAt = at, updatedAt = at))).entries().single())
+
+        nudgeFromWatch()
+
+        waitForText(str(Res.string.summary_title))
+        screenshot("2-summary")
+        // Nothing was added to the workout that is over.
+        assertTrue(runBlocking { app.container.workoutRepository.observeExercises(workoutId).first() }.isEmpty())
+    }
 }

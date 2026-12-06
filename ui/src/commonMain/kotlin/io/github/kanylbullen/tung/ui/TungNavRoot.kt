@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -97,6 +98,8 @@ import io.github.kanylbullen.tung.ui.summary.SummaryViewModel
 import io.github.kanylbullen.tung.ui.theme.Tung
 import io.github.kanylbullen.tung.ui.workout.ActiveWorkoutScreen
 import io.github.kanylbullen.tung.ui.workout.ActiveWorkoutViewModel
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -508,6 +511,15 @@ fun TungNavRoot(
             }
             composable(Routes.PICKER, arguments = idArgument) { entry ->
                 val id = entry.argument(Routes.ARG_ID) ?: return@composable
+                // The workout ended while the picker was open (finished on a watch or the web, brought by a
+                // sync; issue #255): the picker closes, so nothing is added to a workout that is over, and
+                // the workout screen under it, which only acts while shown, leaves as it does for any finish.
+                // Read as state, so the pop runs from the composition's own thread whichever thread Room emits on.
+                val over by produceState(false, id) {
+                    services.workoutRepository.observeWorkout(id).dropWhile { it == null }.first { it == null || it.endedAt != null }
+                    value = true
+                }
+                if (over) LaunchedEffect(id) { nav.popBackStack(Routes.PICKER, inclusive = true) }
                 ExercisesRoute(
                     services, platform,
                     target = PickerTarget.Workout(id),
