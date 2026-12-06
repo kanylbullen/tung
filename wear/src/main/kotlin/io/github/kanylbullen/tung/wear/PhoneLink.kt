@@ -26,8 +26,6 @@ import kotlin.coroutines.resumeWithException
 class PhoneLink(context: Context) : WatchBackend {
     private val appContext = context.applicationContext
     private val dataClient by lazy { Wearable.getDataClient(appContext) }
-    private val messageClient by lazy { Wearable.getMessageClient(appContext) }
-    private val nodeClient by lazy { Wearable.getNodeClient(appContext) }
 
     /**
      * The phone's state: first whatever the Data Layer already holds (null if
@@ -79,19 +77,7 @@ class PhoneLink(context: Context) : WatchBackend {
     override suspend fun send(command: WatchCommand): Boolean {
         val bytes = WatchProtocol.encodeCommand(command).toByteArray(Charsets.UTF_8)
         return try {
-            val nodes = nodeClient.connectedNodes.awaitResult()
-            var delivered = false
-            for (node in nodes) {
-                try {
-                    messageClient.sendMessage(node.id, WatchProtocol.COMMAND_PATH, bytes).awaitResult()
-                    delivered = true
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "Could not send to ${node.displayName}", e)
-                }
-            }
-            delivered
+            sendToConnectedNodes(appContext, WatchProtocol.COMMAND_PATH, bytes, TAG)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -131,4 +117,28 @@ suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continu
             else -> continuation.cancel()
         }
     }
+}
+
+/**
+ * Sends [bytes] at [path] to every connected node (normally the one phone).
+ * A node that does not take it is logged under [tag] and the others are
+ * still tried. Listing the nodes may throw, and so does cancellation.
+ *
+ * @return true if any node took the message.
+ */
+suspend fun sendToConnectedNodes(context: Context, path: String, bytes: ByteArray, tag: String): Boolean {
+    val appContext = context.applicationContext
+    val messageClient = Wearable.getMessageClient(appContext)
+    var delivered = false
+    for (node in Wearable.getNodeClient(appContext).connectedNodes.awaitResult()) {
+        try {
+            messageClient.sendMessage(node.id, path, bytes).awaitResult()
+            delivered = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(tag, "Could not send $path to ${node.displayName}", e)
+        }
+    }
+    return delivered
 }
