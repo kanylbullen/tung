@@ -39,6 +39,40 @@ suspend fun nudgePhone(nudger: PhoneNudger, timeoutMillis: Long = NUDGE_TIMEOUT_
         false
     }
 
+/**
+ * Spaces the nudges out during a workout (issue #258). Every logged set is a
+ * sync that pushes, and the server's push wakes the phone for the same change,
+ * so a nudge per set made the phone sync about twice per set. While a workout
+ * is in progress at most one nudge goes per [minGapMillis]; with none in
+ * progress every push nudges, so a finish (the workout is over by the time its
+ * sync has pushed) always reaches the phone at once. A nudge that is held back
+ * is not sent later: the phone gets that change by push or its own sync.
+ *
+ * Kept in memory: a new process nudges on its first push.
+ *
+ * @param now a clock that never goes backwards (elapsed time since boot).
+ */
+class NudgePacer(private val minGapMillis: Long = NUDGE_MIN_GAP_MILLIS, private val now: () -> Long) {
+    private var lastAt: Long? = null
+
+    /** Whether to nudge now, counting this one as sent if so. */
+    @Synchronized
+    fun due(workoutInProgress: Boolean): Boolean {
+        val at = now()
+        val last = lastAt
+        if (workoutInProgress && last != null && at - last < minGapMillis) return false
+        lastAt = at
+        return true
+    }
+}
+
+/** [nudgePhone] when [pacer] allows it. False when it was held back or no phone took it. */
+suspend fun nudgePhonePaced(pacer: NudgePacer, workoutInProgress: Boolean, nudger: PhoneNudger): Boolean =
+    pacer.due(workoutInProgress) && nudgePhone(nudger)
+
+/** The least time between two nudges while a workout is in progress. */
+const val NUDGE_MIN_GAP_MILLIS = 30_000L
+
 /** Enough for the Data Layer over Bluetooth; a sync is not held up longer. */
 const val NUDGE_TIMEOUT_MILLIS = 5_000L
 
