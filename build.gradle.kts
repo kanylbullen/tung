@@ -136,6 +136,13 @@ plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
         resolution("serialize-javascript", "7.1.4")
         resolution("uuid", "11.1.1")
         resolution("diff", "8.0.4")
+        // Karma's socket.io and the dev server's sockjs and proxy (Farilo DEV-445 to DEV-449). websocket-driver
+        // has no patched 0.7: 0.8 is the fix, forced past sockjs's ^0.7.4.
+        resolution("engine.io", "6.6.13")
+        resolution("ws", "8.23.1")
+        resolution("websocket-driver", "0.8.3")
+        resolution("cross-spawn", "7.1.2")
+        resolution("http-proxy-middleware", "2.0.12")
     }
 }
 allprojects {
