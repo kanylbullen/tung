@@ -143,6 +143,10 @@ plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
         resolution("websocket-driver", "0.8.3")
         resolution("cross-spawn", "7.1.2")
         resolution("http-proxy-middleware", "2.0.12")
+        // Dependabot #17. The glob and minimatch alerts (#14 to #16, #18) are left: the patched majors break
+        // the glob 7 and minimatch 3 callers (karma, rimraf), and yarn 1 ignores a resolution scoped to
+        // mocha or karma-webpack here.
+        resolution("terser", "5.51.4")
     }
 }
 allprojects {
