@@ -553,11 +553,17 @@ several exercises at once never opens it.
 buttons where it had "Done", which read as if it logged the set: **Save**
 (secondary, only writes) and **Log set** (primary: writes, then logs the set
 as the button does, `ActiveWorkoutViewModel.saveAndLog`, in one coroutine,
-rest timer included). Log set is off while the reps sheet says 0, and from
-the weight sheet of a set without reps it writes the weight and opens the
-reps sheet. A ticked set's sheet, the first-time flow and the routine's
+rest timer included). Log set is off while the reps tab says 0, and from
+the weight tab of a set without reps it turns to the reps tab. A ticked set's sheet, the first-time flow and the routine's
 target reps keep the one "Done". Flow tests confirm with `sheetConfirm`
 (`FlowTest`: Save or Done). `LogSetFlowTest.theSheetCanLogTheSet`.
+**Weight and reps are two tabs of one sheet** (issue #281,
+`TabbedNumberInputSheet`; `NumberInputSheet` is its one-tab form, which the
+first-time flow and the routine's target reps keep): it opens on the tab of
+the cell that was tapped, a switch writes nothing and keeps each tab's text,
+a tab cannot be left while its value is invalid, and Save, Done and Log set
+write only the tabs that were shown (so "Apply to all sets" spreads only
+those). `LogSetFlowTest.theSheetSwitchesBetweenWeightAndReps`.
 Tapping the button executes `Command.LogSet(workoutId, setId)` with the set
 the screen shows as current, which runs `CommandRules.logSet`: **it ticks
 the set and nothing more** (issue #64; before, logging an exercise's last set

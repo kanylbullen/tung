@@ -4,6 +4,10 @@ import io.github.kanylbullen.tung.ui.resources.*
 import android.app.AlarmManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -21,6 +25,8 @@ import androidx.compose.ui.test.onFirst
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
+
+private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
 
 class LogSetFlowTest : FlowTest() {
 
@@ -306,15 +312,18 @@ class LogSetFlowTest : FlowTest() {
         compose.onNode(weightField).performTextReplacement("60")
         logButton.assertIsEnabled()
         logButton.performClick()
+        // Issue #281: it turns to the reps tab of the same sheet, which writes nothing yet.
         waitFor(repsField)
-        assertEquals(1, activeSets("s.completed = 0 AND s.weightKg = 60.0 AND s.reps = 0"))
+        compose.onNode(weightField).assertDoesNotExist()
+        assertEquals(1, activeSets("s.completed = 0 AND s.weightKg = 0.0 AND s.reps = 0"))
         compose.onNode(countdown).assertDoesNotExist()
+        logButton.assertIsNotEnabled()
         screenshot("1-asks-for-reps")
 
         compose.onNode(repsField).performTextReplacement("5")
         compose.onNode(hasText(str(Res.string.input_save))).performClick()
         waitGone(repsField)
-        waitUntil { activeSets("s.completed = 0 AND s.reps = 5") == 1 }
+        waitUntil { activeSets("s.completed = 0 AND s.weightKg = 60.0 AND s.reps = 5") == 1 }
 
         clickDescription(str(Res.string.workout_edit_weight, "60"))
         waitFor(weightField)
@@ -325,6 +334,57 @@ class LogSetFlowTest : FlowTest() {
         assertShown(countdown)
         screenshot("2-logged-from-weight")
         endRestFromButton()
+    }
+
+    /**
+     * Issue #281: the sheet's tabs switch between weight and reps without
+     * leaving it. A switch writes nothing, the other tab keeps what was typed,
+     * Save writes both, and dismissing writes neither.
+     */
+    @Test
+    fun theSheetSwitchesBetweenWeightAndReps() {
+        startWorkoutFromHome()
+        addExercise("bench", benchPress)
+        val weightField = hasContentDescription(str(Res.string.input_field_weight))
+        val repsField = hasContentDescription(str(Res.string.input_field_reps))
+        val weightTab = hasText(str(Res.string.input_weight_title)) and hasRole(Role.Tab)
+        val repsTab = hasText(str(Res.string.input_reps_title)) and hasRole(Role.Tab)
+
+        clickDescription(str(Res.string.workout_edit_weight, "0"))
+        waitFor(weightField)
+        compose.onNode(weightTab).assertIsSelected()
+        compose.onNode(weightField).performTextReplacement("70")
+        compose.onNode(repsTab).performClick()
+        waitFor(repsField)
+        compose.onNode(repsTab).assertIsSelected()
+        compose.onNode(weightField).assertDoesNotExist()
+        assertEquals(1, activeSets("s.weightKg = 0.0 AND s.reps = 0"))
+        compose.onNode(repsField).performTextReplacement("6")
+        screenshot("1-reps-tab")
+
+        // Back to the weight: what was typed there is still there.
+        compose.onNode(weightTab).performClick()
+        waitFor(weightField)
+        compose.onNode(weightField).assertTextEquals("70")
+        // An invalid value cannot be left.
+        compose.onNode(weightField).performTextReplacement("")
+        compose.onNode(repsTab).assertIsNotEnabled()
+        compose.onNode(weightField).performTextReplacement("70")
+
+        compose.onNode(hasText(str(Res.string.input_save))).performClick()
+        waitGone(weightField)
+        waitUntil { activeSets("s.completed = 0 AND s.weightKg = 70.0 AND s.reps = 6") == 1 }
+
+        // Opened from the reps, switched, changed and dismissed: nothing is written.
+        clickDescription(str(Res.string.workout_edit_reps, "6"))
+        waitFor(repsField)
+        compose.onNode(repsTab).assertIsSelected()
+        compose.onNode(repsField).performTextReplacement("9")
+        compose.onNode(weightTab).performClick()
+        waitFor(weightField)
+        compose.onNode(weightField).performTextReplacement("90")
+        dismissSheet(str(Res.string.input_field_weight))
+        waitUntil { activeSets("s.weightKg = 70.0 AND s.reps = 6") == 1 }
     }
 
     /**

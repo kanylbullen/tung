@@ -1,6 +1,12 @@
 package io.github.kanylbullen.tung.ui.workout
 
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
@@ -95,21 +101,18 @@ data class NumberInputSpec(
     val rulerState: @Composable (Double) -> String,
 )
 
+/** One tab of a [TabbedNumberInputSheet]: its label and the value it edits. */
+data class InputTab(val label: String, val spec: NumberInputSpec)
+
 /**
  * The signature of the app: one enormous number, a ruler to drag it, two
  * thumb-sized buttons and a "done". The number itself is the text field — tap
- * it to type.
+ * it to type. A single value; [TabbedNumberInputSheet] edits several.
  *
  * [showApplyToAll] adds the "Apply to all sets" switch; it starts off every
  * time the sheet opens, and its state is handed to [onConfirm]. [aboveDone]
  * is a row of the caller's above Done (the first-time flow's set count).
- *
- * [onLog] (issue #200): during a workout "Done" read as if it logged the set,
- * so a sheet for an un-ticked set has two buttons instead, a secondary
- * "Save" that only writes the value ([onConfirm]) and a primary "Log set"
- * that writes it and logs the set ([onLog]), enabled while [canLog] says so.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NumberInputSheet(
     spec: NumberInputSpec,
@@ -117,21 +120,61 @@ fun NumberInputSheet(
     onConfirm: (text: String, applyToAll: Boolean) -> Unit,
     showApplyToAll: Boolean = false,
     aboveDone: (@Composable () -> Unit)? = null,
-    onLog: ((text: String, applyToAll: Boolean) -> Unit)? = null,
-    canLog: (text: String) -> Boolean = { true },
+) = TabbedNumberInputSheet(
+    tabs = listOf(InputTab(spec.title, spec)),
+    onDismiss = onDismiss,
+    onConfirm = { texts, _, applyToAll -> onConfirm(texts[0], applyToAll) },
+    showApplyToAll = showApplyToAll,
+    aboveDone = aboveDone,
+)
+
+/**
+ * The input sheet over several values, one tab each (issue #281: a set's
+ * weight and reps, switched without leaving the sheet). With one tab it is
+ * [NumberInputSheet]: the title instead of the tab row.
+ *
+ * Switching writes nothing: each tab keeps its text, and [onConfirm] gets
+ * every tab's text with the tabs that were shown ([initialTab] and any switched
+ * to), so a caller writes only those. A tab cannot be left while its text is
+ * invalid, so every other tab's text is always a valid value.
+ *
+ * [onLog] (issue #200): during a workout "Done" read as if it logged the set,
+ * so a sheet for an un-ticked set has two buttons instead, a secondary
+ * "Save" that only writes ([onConfirm]) and a primary "Log set" that writes
+ * and logs ([onLog]). [logBlockedBy] names the tab whose value stops the set
+ * from being logged (no reps): on that tab "Log set" is off, on another it
+ * goes to that tab instead of logging.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TabbedNumberInputSheet(
+    tabs: List<InputTab>,
+    onDismiss: () -> Unit,
+    onConfirm: (texts: List<String>, shown: Set<Int>, applyToAll: Boolean) -> Unit,
+    initialTab: Int = 0,
+    showApplyToAll: Boolean = false,
+    aboveDone: (@Composable () -> Unit)? = null,
+    onLog: ((texts: List<String>, shown: Set<Int>, applyToAll: Boolean) -> Unit)? = null,
+    logBlockedBy: (texts: List<String>) -> Int? = { null },
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var field by remember {
-        mutableStateOf(TextFieldValue(spec.initialText, TextRange(spec.initialText.length)))
+    val fields = remember {
+        tabs.map { mutableStateOf(TextFieldValue(it.spec.initialText, TextRange(it.spec.initialText.length))) }
     }
-    // Tapping the number selects all of it, so typing replaces the value instead of
-    // appending to it (#7). The text field places the caret itself after a tap, so
-    // the tap is noted here and that caret move is turned into a select-all.
-    var focused by remember { mutableStateOf(false) }
-    var tapped by remember { mutableStateOf(false) }
+    var selected by remember { mutableIntStateOf(initialTab) }
+    var shown by remember { mutableStateOf(setOf(initialTab)) }
     var applyToAll by remember { mutableStateOf(false) }
-    val valid = spec.isValid(field.text)
-    val confirm = { if (valid) onConfirm(field.text, applyToAll) }
+    val spec = tabs[selected].spec
+    var field by fields[selected]
+    val texts = fields.map { it.value.text }
+    val valid = tabs.indices.all { tabs[it].spec.isValid(texts[it]) }
+    val confirm = { if (valid) onConfirm(texts, shown, applyToAll) }
+    val select = { tab: Int ->
+        if (tab != selected && spec.isValid(field.text)) {
+            selected = tab
+            shown = shown + tab
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -149,68 +192,81 @@ fun NumberInputSheet(
                 .padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(spec.title, style = MaterialTheme.typography.titleMedium, color = Tung.colors.muted)
-            BasicTextField(
-                value = field,
-                onValueChange = { new ->
-                    field = if (tapped && new.text == field.text) {
-                        new.selectAll()
-                    } else {
-                        new.copy(text = spec.sanitize(new.text))
-                    }
-                    tapped = false
-                },
-                singleLine = true,
-                textStyle = Tung.numbers.huge.copy(color = Tung.colors.text, textAlign = TextAlign.Center),
-                cursorBrush = SolidColor(Tung.colors.accent),
-                keyboardOptions = KeyboardOptions(keyboardType = spec.keyboardType, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { confirm() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .onFocusChanged { state ->
-                        if (state.hasFocus && !focused) field = field.selectAll()
-                        focused = state.hasFocus
-                    }
-                    .pointerInput(Unit) {
-                        // Initial pass: seen before the text field handles the same tap.
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            if (waitForUpOrCancellation(PointerEventPass.Initial) != null) tapped = true
+            if (tabs.size == 1) {
+                Text(spec.title, style = MaterialTheme.typography.titleMedium, color = Tung.colors.muted)
+            } else {
+                InputTabRow(tabs, selected, canLeave = spec.isValid(field.text), onSelect = select)
+            }
+            // Keyed on the tab: the ruler and the tap handling start over for each value.
+            key(selected) {
+                // Tapping the number selects all of it, so typing replaces the value instead of
+                // appending to it (#7). The text field places the caret itself after a tap, so
+                // the tap is noted here and that caret move is turned into a select-all.
+                var focused by remember { mutableStateOf(false) }
+                var tapped by remember { mutableStateOf(false) }
+                val fieldValid = spec.isValid(field.text)
+                BasicTextField(
+                    value = field,
+                    onValueChange = { new ->
+                        field = if (tapped && new.text == field.text) {
+                            new.selectAll()
+                        } else {
+                            new.copy(text = spec.sanitize(new.text))
                         }
+                        tapped = false
+                    },
+                    singleLine = true,
+                    textStyle = Tung.numbers.huge.copy(color = Tung.colors.text, textAlign = TextAlign.Center),
+                    cursorBrush = SolidColor(Tung.colors.accent),
+                    keyboardOptions = KeyboardOptions(keyboardType = spec.keyboardType, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { confirm() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .onFocusChanged { state ->
+                            if (state.hasFocus && !focused) field = field.selectAll()
+                            focused = state.hasFocus
+                        }
+                        .pointerInput(Unit) {
+                            // Initial pass: seen before the text field handles the same tap.
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                if (waitForUpOrCancellation(PointerEventPass.Initial) != null) tapped = true
+                            }
+                        }
+                        .semantics { contentDescription = spec.fieldDescription },
+                )
+                Text(spec.unit, style = MaterialTheme.typography.titleLarge, color = Tung.colors.muted)
+                Spacer(Modifier.height(8.dp))
+                RulerPicker(
+                    scale = spec.ruler,
+                    value = spec.toValue(field.text),
+                    onValueChange = { value ->
+                        tapped = false
+                        field = spec.fromValue(value).let { TextFieldValue(it, TextRange(it.length)) }
+                    },
+                    tickLabel = spec.fromValue,
+                    description = spec.rulerDescription,
+                    stateDescriptionOf = spec.rulerState,
+                    modifier = Modifier.fullBleed(20.dp),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (fieldValid) spec.hint else spec.errorText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (fieldValid) Tung.colors.muted else Tung.colors.text,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StepButton(spec.minusText, spec.minusDescription(field.text), Modifier.weight(1f), label = spec.minusLabel(field.text)) {
+                        tapped = false
+                        field = spec.step(field.text, -1).let { TextFieldValue(it, TextRange(it.length)) }
                     }
-                    .semantics { contentDescription = spec.fieldDescription },
-            )
-            Text(spec.unit, style = MaterialTheme.typography.titleLarge, color = Tung.colors.muted)
-            Spacer(Modifier.height(8.dp))
-            RulerPicker(
-                scale = spec.ruler,
-                value = spec.toValue(field.text),
-                onValueChange = { value ->
-                    tapped = false
-                    field = spec.fromValue(value).let { TextFieldValue(it, TextRange(it.length)) }
-                },
-                tickLabel = spec.fromValue,
-                description = spec.rulerDescription,
-                stateDescriptionOf = spec.rulerState,
-                modifier = Modifier.fullBleed(20.dp),
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (valid) spec.hint else spec.errorText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (valid) Tung.colors.muted else Tung.colors.text,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StepButton(spec.minusText, spec.minusDescription(field.text), Modifier.weight(1f), label = spec.minusLabel(field.text)) {
-                    tapped = false
-                    field = spec.step(field.text, -1).let { TextFieldValue(it, TextRange(it.length)) }
-                }
-                StepButton(spec.plusText, spec.plusDescription(field.text), Modifier.weight(1f), label = spec.plusLabel(field.text)) {
-                    tapped = false
-                    field = spec.step(field.text, 1).let { TextFieldValue(it, TextRange(it.length)) }
+                    StepButton(spec.plusText, spec.plusDescription(field.text), Modifier.weight(1f), label = spec.plusLabel(field.text)) {
+                        tapped = false
+                        field = spec.step(field.text, 1).let { TextFieldValue(it, TextRange(it.length)) }
+                    }
                 }
             }
             if (showApplyToAll) {
@@ -227,6 +283,8 @@ fun NumberInputSheet(
             if (onLog == null) {
                 PrimaryButton(text = spec.doneText, onClick = confirm, enabled = valid)
             } else {
+                val blockedBy = logBlockedBy(texts)
+                val canLog = valid && blockedBy != selected
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SecondaryButton(
                         text = stringResource(Res.string.input_save),
@@ -237,11 +295,57 @@ fun NumberInputSheet(
                     )
                     PrimaryButton(
                         text = stringResource(Res.string.input_log_set),
-                        onClick = { if (valid && canLog(field.text)) onLog(field.text, applyToAll) },
-                        enabled = valid && canLog(field.text),
+                        onClick = {
+                            when {
+                                !canLog -> Unit
+                                blockedBy != null -> select(blockedBy)
+                                else -> onLog(texts, shown, applyToAll)
+                            }
+                        },
+                        enabled = canLog,
                         modifier = Modifier.weight(1f),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The tabs' labels in a row, the chosen one in the text colour over a 3 dp
+ * accent bar (the current set's mark), the others muted. Each is a tab to a
+ * screen reader. A tab cannot be chosen while the shown value is invalid.
+ */
+@Composable
+private fun InputTabRow(tabs: List<InputTab>, selected: Int, canLeave: Boolean, onSelect: (Int) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+        tabs.forEachIndexed { index, tab ->
+            val isSelected = index == selected
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .selectable(
+                        selected = isSelected,
+                        enabled = isSelected || canLeave,
+                        role = Role.Tab,
+                        onClick = { onSelect(index) },
+                    ),
+            ) {
+                Text(
+                    tab.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isSelected) Tung.colors.text else Tung.colors.muted,
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(if (isSelected) Tung.colors.accent else Tung.colors.border),
+                )
             }
         }
     }
