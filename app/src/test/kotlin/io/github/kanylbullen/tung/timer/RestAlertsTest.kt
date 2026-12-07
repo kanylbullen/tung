@@ -3,6 +3,7 @@ package io.github.kanylbullen.tung.timer
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
+import android.os.VibrationAttributes
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
@@ -56,6 +57,26 @@ class RestAlertsTest {
         val open = shadowOf(notification.contentIntent).savedIntent
         assertEquals(MainActivity::class.java.name, open.component?.className)
         assertEquals("w-1", open.getStringExtra(MainActivity.EXTRA_OPEN_WORKOUT))
+    }
+
+    /** #280: a vibration without an alarm's usage is dropped by Android 13+ while the app is in the background. */
+    @Test
+    @Config(sdk = [34])
+    fun theBuzzIsAnAlarmSoItReachesTheWristInTheBackground() {
+        restOver("w-5", endsAt = 5_000L)
+
+        val attributes = vibrator.vibrationAttributesFromLastVibration as VibrationAttributes
+        assertEquals(VibrationAttributes.USAGE_ALARM, attributes.usage)
+    }
+
+    @Test
+    @Config(sdk = [32])
+    fun belowAndroid13TheBuzzIsAnAlarmToo() {
+        restOver("w-6", endsAt = 6_000L)
+
+        // Android 12 turns the AudioAttributes into VibrationAttributes before the vibrator sees them.
+        val attributes = vibrator.vibrationAttributesFromLastVibration as VibrationAttributes
+        assertEquals(VibrationAttributes.USAGE_ALARM, attributes.usage)
     }
 
     @Test

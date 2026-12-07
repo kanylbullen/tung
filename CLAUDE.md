@@ -603,7 +603,8 @@ and removes at once when it has none.
 late in the background. `USE_EXACT_ALARM` is not used: Play reserves it for
 alarm-clock, timer and calendar apps. `RestTimerReceiver` gets the broadcast
 and calls `RestAlerts.restOver`: vibrate (`VibratorManager` on 31+, `Vibrator`
-below), and post "Rest over" on channel `rest_timer` only when no activity is
+below) **as an alarm** (`USAGE_ALARM`, issue #280: Android 13+ drops a
+background app's vibration of any other usage, so it buzzed only on screen), and post "Rest over" on channel `rest_timer` only when no activity is
 started (`TungHost.isInForeground`). With the workout on screen the countdown
 reaching zero calls the same function, so the alert is on time even with an
 inexact alarm; it alerts once per `endsAt`. Tapping the notification opens
