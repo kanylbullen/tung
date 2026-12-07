@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -55,8 +57,22 @@ object RestAlerts {
             context.getSystemService(Vibrator::class.java)
         }
         if (vibrator?.hasVibrator() != true) return
-        vibrator.vibrate(VibrationEffect.createWaveform(PATTERN, -1))
+        val effect = VibrationEffect.createWaveform(PATTERN, -1)
+        // An alarm's usage (#280): from Android 13 the system drops a vibration
+        // from an app in the background unless its usage is an alarm, a ringtone
+        // or a call, so without it the buzz only came while the app was on screen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(effect, ALARM_AUDIO)
+        }
     }
+
+    private val ALARM_AUDIO: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
 
     private fun notify(context: Context, host: TungHost, workoutId: String) {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
