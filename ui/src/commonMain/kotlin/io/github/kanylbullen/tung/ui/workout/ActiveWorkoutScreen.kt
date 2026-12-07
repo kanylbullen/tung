@@ -138,6 +138,9 @@ private enum class Field { WEIGHT, REPS }
  * added with no history, so the weight sheet's Done opens the reps sheet, and
  * that one asks how many sets as well.
  */
+private const val WEIGHT_TAB = 0
+private const val REPS_TAB = 1
+
 private data class EditTarget(val setId: String, val field: Field, val firstTime: Boolean = false)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -547,66 +550,64 @@ fun ActiveWorkoutScreen(
         } else {
             // Keyed on the target: the first-time flow goes straight from the weight sheet to the reps sheet.
             key(target) {
-                var setCount by remember { mutableIntStateOf(FIRST_TIME_DEFAULT_SETS) }
-                NumberInputSheet(
-                    spec = when (target.field) {
-                        Field.WEIGHT -> weightSpec(localWeight(set.weightKg), weightRulerFor(exercise.equipment))
-                        Field.REPS -> repsSpec(set.reps.toString())
-                    },
-                    // Only offered when another un-ticked set would take the value.
-                    showApplyToAll = exercise.sets.any { it.id != set.id && !it.completed },
-                    onDismiss = { editing = null },
-                    onConfirm = { text, applyToAll ->
-                        val weId = exercise.workoutExerciseId
-                        editing = null
-                        when (target.field) {
-                            Field.WEIGHT -> parseWeight(text)?.let {
-                                when {
-                                    target.firstTime -> {
-                                        vm.setFirstTimeWeight(weId, set.id, it)
-                                        editing = EditTarget(set.id, Field.REPS, firstTime = true)
-                                    }
-                                    applyToAll -> vm.setWeightForOpenSets(weId, set.id, it)
-                                    else -> vm.setWeight(weId, set.id, it)
+                val showApplyToAll = exercise.sets.any { it.id != set.id && !it.completed }
+                if (target.firstTime) {
+                    var setCount by remember { mutableIntStateOf(FIRST_TIME_DEFAULT_SETS) }
+                    NumberInputSheet(
+                        spec = when (target.field) {
+                            Field.WEIGHT -> weightSpec(localWeight(set.weightKg), weightRulerFor(exercise.equipment))
+                            Field.REPS -> repsSpec(set.reps.toString())
+                        },
+                        showApplyToAll = showApplyToAll,
+                        onDismiss = { editing = null },
+                        onConfirm = { text, _ ->
+                            val weId = exercise.workoutExerciseId
+                            editing = null
+                            when (target.field) {
+                                Field.WEIGHT -> parseWeight(text)?.let {
+                                    vm.setFirstTimeWeight(weId, set.id, it)
+                                    editing = EditTarget(set.id, Field.REPS, firstTime = true)
                                 }
+                                Field.REPS -> parseReps(text)?.let { vm.finishFirstTime(weId, set.id, it, setCount) }
                             }
-                            Field.REPS -> parseReps(text)?.let {
-                                when {
-                                    target.firstTime -> vm.finishFirstTime(weId, set.id, it, setCount)
-                                    applyToAll -> vm.setRepsForOpenSets(weId, set.id, it)
-                                    else -> vm.setReps(weId, set.id, it)
-                                }
-                            }
-                        }
-                    },
-                    aboveDone = if (target.firstTime && target.field == Field.REPS) {
-                        { SetCountChips(selected = setCount, onSelect = { setCount = it }) }
-                    } else {
-                        null
-                    },
-                    // Issue #200: an un-ticked set gets "Save" and "Log set". Not in the
-                    // first-time flow, whose Done leads on to the reps and the set count.
-                    onLog = if (set.completed || target.firstTime) null else { text, applyToAll ->
-                        editing = null
-                        when (target.field) {
-                            Field.WEIGHT -> parseWeight(text)?.let {
-                                if (set.reps > 0) {
-                                    vm.saveAndLog(exercise, set, weightKg = it, applyToOpenSets = applyToAll)
-                                } else {
-                                    // Nothing to log without reps: write the weight and ask for them, as the tick does.
-                                    if (applyToAll) vm.setWeightForOpenSets(exercise.workoutExerciseId, set.id, it)
-                                    else vm.setWeight(exercise.workoutExerciseId, set.id, it)
-                                    editing = EditTarget(set.id, Field.REPS)
-                                }
-                            }
-                            Field.REPS -> parseReps(text)?.let {
-                                vm.saveAndLog(exercise, set, reps = it, applyToOpenSets = applyToAll)
-                            }
-                        }
-                    },
-                    // A set with 0 reps is not a logged set, so the reps sheet cannot log 0.
-                    canLog = { text -> target.field == Field.WEIGHT || (parseReps(text) ?: 0) > 0 },
-                )
+                        },
+                        aboveDone = if (target.field == Field.REPS) {
+                            { SetCountChips(selected = setCount, onSelect = { setCount = it }) }
+                        } else {
+                            null
+                        },
+                    )
+                } else {
+                    // Issue #281: weight and reps are tabs of one sheet. Only the tabs that were
+                    // shown are written, so a sheet opened on the weight and never turned to the
+                    // reps writes (and with "Apply to all sets" spreads) the weight alone.
+                    fun values(texts: List<String>, shown: Set<Int>) = Pair(
+                        if (WEIGHT_TAB in shown) parseWeight(texts[WEIGHT_TAB]) else null,
+                        if (REPS_TAB in shown) parseReps(texts[REPS_TAB]) else null,
+                    )
+                    TabbedNumberInputSheet(
+                        tabs = listOf(
+                            InputTab(stringResource(Res.string.input_weight_title), weightSpec(localWeight(set.weightKg), weightRulerFor(exercise.equipment))),
+                            InputTab(stringResource(Res.string.input_reps_title), repsSpec(set.reps.toString())),
+                        ),
+                        initialTab = if (target.field == Field.WEIGHT) WEIGHT_TAB else REPS_TAB,
+                        showApplyToAll = showApplyToAll,
+                        onDismiss = { editing = null },
+                        onConfirm = { texts, shown, applyToAll ->
+                            editing = null
+                            val (weightKg, reps) = values(texts, shown)
+                            vm.setValues(exercise.workoutExerciseId, set.id, weightKg, reps, applyToOpenSets = applyToAll)
+                        },
+                        // Issue #200: an un-ticked set gets "Save" and "Log set".
+                        onLog = if (set.completed) null else { texts, shown, applyToAll ->
+                            editing = null
+                            val (weightKg, reps) = values(texts, shown)
+                            vm.saveAndLog(exercise, set, weightKg = weightKg, reps = reps, applyToOpenSets = applyToAll)
+                        },
+                        // A set with 0 reps is not a logged set: "Log set" turns to the reps first.
+                        logBlockedBy = { texts -> if ((parseReps(texts[REPS_TAB]) ?: 0) > 0) null else REPS_TAB },
+                    )
+                }
             }
         }
     }

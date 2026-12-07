@@ -283,26 +283,17 @@ class ActiveWorkoutViewModel(
         }
     }
 
-    fun setWeight(workoutExerciseId: String, setId: String, weightKg: Double) {
+    /**
+     * The input sheet's Save or Done (#281): the weight and the reps it showed,
+     * null for one it did not, in one coroutine so the two land in order. With
+     * [applyToOpenSets] every un-ticked set of the exercise gets them too.
+     */
+    fun setValues(workoutExerciseId: String, setId: String, weightKg: Double?, reps: Int?, applyToOpenSets: Boolean) {
         touch(workoutExerciseId)
-        launch { commands.execute(Command.SetWeight(setId, weightKg)) }
-    }
-
-    fun setReps(workoutExerciseId: String, setId: String, reps: Int) {
-        touch(workoutExerciseId)
-        launch { commands.execute(Command.SetReps(setId, reps)) }
-    }
-
-    /** "Apply to all sets": [setId] and every un-ticked set of the exercise get the weight. */
-    fun setWeightForOpenSets(workoutExerciseId: String, setId: String, weightKg: Double) {
-        touch(workoutExerciseId)
-        launch { commands.execute(Command.SetWeight(setId, weightKg, applyToOpenSets = true)) }
-    }
-
-    /** "Apply to all sets": [setId] and every un-ticked set of the exercise get the reps. */
-    fun setRepsForOpenSets(workoutExerciseId: String, setId: String, reps: Int) {
-        touch(workoutExerciseId)
-        launch { commands.execute(Command.SetReps(setId, reps, applyToOpenSets = true)) }
+        launch {
+            weightKg?.let { commands.execute(Command.SetWeight(setId, it, applyToOpenSets = applyToOpenSets)) }
+            reps?.let { commands.execute(Command.SetReps(setId, it, applyToOpenSets = applyToOpenSets)) }
+        }
     }
 
     /** The tick on the row. Ticking (not un-ticking) starts the rest timer too. */
