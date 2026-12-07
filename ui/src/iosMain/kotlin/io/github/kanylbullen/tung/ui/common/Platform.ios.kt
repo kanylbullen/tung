@@ -138,3 +138,5 @@ actual fun nameOrder(languageTag: String): Comparator<String> {
         NSString.create(string = a).compare(b, options = NSCaseInsensitiveSearch, range = NSMakeRange(0u, a.length.toULong()), locale = locale).toInt()
     }
 }
+
+actual val compactTabBar: Boolean = true

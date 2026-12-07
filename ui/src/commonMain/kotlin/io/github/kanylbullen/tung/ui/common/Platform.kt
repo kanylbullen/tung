@@ -60,3 +60,10 @@ expect fun skeletonDate(date: LocalDate, skeleton: String): String
  * secondary strength, Foundation's case-insensitive localized compare on iOS.
  */
 expect fun nameOrder(languageTag: String): Comparator<String>
+
+/**
+ * Whether the bottom bar is the low one ([CompactTabBar]) instead of Material's
+ * 80 dp: on iOS, where a tab bar is about 50 points over the home indicator and
+ * Material's height left the tabs floating high in a tall plate.
+ */
+expect val compactTabBar: Boolean
