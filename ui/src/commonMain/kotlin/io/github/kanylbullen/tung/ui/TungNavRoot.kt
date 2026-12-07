@@ -27,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
+import io.github.kanylbullen.tung.ui.common.CompactTab
+import io.github.kanylbullen.tung.ui.common.CompactTabBar
+import io.github.kanylbullen.tung.ui.common.compactTabBar
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -237,7 +240,18 @@ fun TungNavRoot(
         containerColor = Tung.colors.background,
         contentWindowInsets = WindowInsets(0.dp),
         bottomBar = {
-            if (showBar) {
+            if (showBar && compactTabBar) {
+                CompactTabBar {
+                    tabs.forEach { tab ->
+                        CompactTab(
+                            selected = destination?.hierarchy?.any { it.route == tab.route } == true,
+                            onClick = { nav.navigateToTab(tab.route) },
+                            icon = tabIcon(tab.route),
+                            label = stringResource(tab.label),
+                        )
+                    }
+                }
+            } else if (showBar) {
                 NavigationBar(containerColor = Tung.colors.raised, tonalElevation = 0.dp) {
                     tabs.forEach { tab ->
                         val selected = destination?.hierarchy?.any { it.route == tab.route } == true

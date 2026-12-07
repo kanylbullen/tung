@@ -80,3 +80,5 @@ actual fun nameOrder(languageTag: String): Comparator<String> {
     val collator = Collator.getInstance(Locale.forLanguageTag(languageTag)).apply { strength = Collator.SECONDARY }
     return Comparator { a, b -> collator.compare(a, b) }
 }
+
+actual val compactTabBar: Boolean = false
