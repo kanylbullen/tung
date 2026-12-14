@@ -2,7 +2,9 @@ import SwiftUI
 import TungWatchCore
 
 /// Changing a set's weight or reps with the Digital Crown (or −/+). The weight
-/// moves along the exercise's ruler, the phone's steps; leaving saves.
+/// moves along the exercise's ruler, the phone's steps; Save writes it, and
+/// going back leaves the set as it was. A value off the ruler (an imported
+/// 61.25 kg) stays as it is until the crown or a button moves it.
 struct AdjustView: View {
     enum Kind { case weight, reps }
 
@@ -46,23 +48,29 @@ struct AdjustView: View {
     }
 
     private var crownMax: Double {
-        kind == .weight ? Double(exercise.weightScale.lastTick) : 100
+        kind == .weight ? Double(exercise.weightScale.lastTick) : Double(maxReps)
     }
 
+    /// The crown moved. Setting `crown` from code (on appear, −/+) lands on the
+    /// value's own tick and changes nothing, so an off-ruler weight is kept.
     private func fromCrown(_ value: Double) {
         if kind == .weight {
+            guard abs(value - exercise.weightScale.positionOf(value: weight).rounded()) >= 0.5 else { return }
             weight = exercise.weightScale.valueAt(position: value)
         } else {
+            guard Int(value) != reps else { return }
             reps = Int(value)
         }
     }
 
     private func step(_ direction: Int) {
         if kind == .weight {
-            weight = direction > 0 ? exercise.weightScale.stepUp(value: weight) : max(0, exercise.weightScale.stepDown(value: weight))
+            weight = direction > 0
+                ? min(maxWeightKg, exercise.weightScale.stepUp(value: weight))
+                : max(0, exercise.weightScale.stepDown(value: weight))
             crown = exercise.weightScale.positionOf(value: weight).rounded()
         } else {
-            reps = max(0, min(999, reps + direction))
+            reps = max(0, min(maxReps, reps + direction))
             crown = Double(reps)
         }
     }
@@ -77,7 +85,11 @@ struct AdjustView: View {
     }
 }
 
-/// A weight as the phone writes it: whole kilos without decimals, else one decimal in the locale's style.
+/// What a command accepts (core's `validate`): weight 0–999 kg, reps 0–999.
+private let maxWeightKg = 999.0
+private let maxReps = 999
+
+/// A weight as the phone writes it: whole kilos without decimals, else up to two decimals in the locale's style.
 func formatWeight(_ kg: Double) -> String {
     let formatter = NumberFormatter()
     formatter.minimumFractionDigits = 0

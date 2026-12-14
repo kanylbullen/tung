@@ -116,12 +116,7 @@ struct FinishPage: View {
     var body: some View {
         List {
             if !state.addable.isEmpty {
-                NavigationLink("Add exercise") {
-                    List(state.addable, id: \.exerciseId) { choice in
-                        Button(choice.name) { model.addExercise(choice.exerciseId) }
-                    }
-                    .navigationTitle("Add exercise")
-                }
+                NavigationLink("Add exercise") { AddExerciseList(choices: state.addable) }
             }
             Button("Finish workout") { confirming = true }
                 .listItemTint(Color.accentColor)
@@ -132,6 +127,23 @@ struct FinishPage: View {
         } message: {
             Text("Sets that are not ticked are removed.")
         }
+    }
+}
+
+/// Exercises from recent workouts; a tap adds one and goes back to the workout, on its page.
+private struct AddExerciseList: View {
+    @EnvironmentObject private var model: WatchModel
+    @Environment(\.dismiss) private var dismiss
+    let choices: [WatchChoice]
+
+    var body: some View {
+        List(choices, id: \.exerciseId) { choice in
+            Button(choice.name) {
+                model.addExercise(choice.exerciseId)
+                dismiss()
+            }
+        }
+        .navigationTitle("Add exercise")
     }
 }
 

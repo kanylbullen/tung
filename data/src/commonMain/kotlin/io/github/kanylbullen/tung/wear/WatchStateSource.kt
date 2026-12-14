@@ -181,7 +181,9 @@ class WatchStateSource(
         val key = workoutId to exerciseId
         lastTimeLock.withLock { lastTimeCache[key] }?.let { return it }
         val sets = workouts.previousSessionSets(exerciseId, workoutId)
-        lastTimeLock.withLock { lastTimeCache[key] = sets }
+        // An empty answer is not kept, as with [addableCache]: a freshly linked
+        // watch gets its history from a sync that may land mid-workout.
+        if (sets.isNotEmpty()) lastTimeLock.withLock { lastTimeCache[key] = sets }
         return sets
     }
 

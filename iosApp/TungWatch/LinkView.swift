@@ -3,7 +3,8 @@ import TungWatchCore
 
 /// Linking without a password on the wrist: the six-digit code the phone's
 /// Settings → Devices shows ("Link a watch"), claimed at the server. The
-/// default server is filled in; another can be typed.
+/// default server is the field's placeholder and is used when it is left
+/// empty; another can be typed.
 struct LinkView: View {
     @EnvironmentObject private var model: WatchModel
     @Environment(\.dismiss) private var dismiss

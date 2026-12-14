@@ -19,6 +19,7 @@ kotlin {
     // need a Mac.
     iosArm64()
     iosSimulatorArm64()
+    // The Apple Watch app's (iosApp/TungWatch, through data's TungWatchCore).
     watchosArm64()
     watchosSimulatorArm64()
     watchosDeviceArm64()

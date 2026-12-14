@@ -7,8 +7,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // client runs the same way lives in commonMain (Room 2.8's multiplatform API,
 // DataStore's core, Ktor), what needs Android (WorkManager, notifications,
 // alarms, Health Connect, EncryptedSharedPreferences, the Wear Data Layer) in
-// androidMain, and iosMain holds the iOS actuals. The iOS klibs compile on
-// Linux like core's; linking needs a Mac. Neither app touches Room directly;
+// androidMain, and appleMain the iPhone's and the Apple Watch's actuals
+// (iosMain and watchosMain only the two calls that differ; watchosMain also the
+// watch app's watch/TungWatch). The iOS and watchOS klibs compile on Linux like
+// core's; linking needs a Mac. Neither app touches Room directly;
 // see CLAUDE.md, "Layers".
 plugins {
     id("com.android.library")

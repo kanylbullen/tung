@@ -67,7 +67,7 @@ Eight Gradle modules:
 
 | Module | Kind | Depends on | Holds |
 |---|---|---|---|
-| `core/` | Kotlin Multiplatform (JVM, JS, iOS klibs) | — | Domain rules, commands, sync and watch protocols |
+| `core/` | Kotlin Multiplatform (JVM, JS, iOS and watchOS klibs) | — | Domain rules, commands, sync and watch protocols |
 | `data/` | Kotlin Multiplatform (Android, iOS and watchOS klibs) | `core` | Room, repositories, the CommandHandler, sync client, settings, rest timer, `TungContainer` |
 | `data-fixtures/` | Android library (tests only) | `core`, `data` | The test doubles of data's seams: `FakeSyncServer`, `MemoryTokenStore`, `FakePushEnvironment`, `FakeHealthConnect` |
 | `ui/` | Kotlin Multiplatform, Compose Multiplatform (Android, iOS klibs) | `core`, `data` | The screens every client shares, moved from `app/` a piece at a time, each in its old package: the theme (`ui/theme/`) and the Archivo font; the Routines tab and the routine page with their ViewModels, the routine row, the name and delete dialogs, and the programs list and one program with theirs (`ui/routines/`); the input sheet with its ruler and `repsSpec` (`ui/workout/`); the Exercises tab and picker, the exercise page and the equipment sheet with their ViewModels and the muscle map (`ui/exercises/`); Home (`ui/home/`); the active workout with its ViewModel, the rest sheet, the voice controls and `SpeechInput` (`ui/workout/`, `voice/`), whose platform is a `WorkoutPlatform` and whose timer a `RestTimerStore` (data's commonMain, `RestTimerController` on Android), the Progress tab, an exercise's progress, the sheet in a workout and the charts (`ui/progress/`, `ui/common/charts/`), the workout summary with its ViewModel (`ui/summary/`), the Assistant screen and the import's preview, review and summary with their ViewModels, `PayloadSheet` and `ConfidenceTag` (`ui/ai/`, `ui/importing/`, `ui/common/`), Settings' list and its groups with their ViewModels except Health Connect (`ui/settings/`, push through data's `PushControl`, Google sign-in as a `GoogleSignInResult` the platform supplies, `aiFailureText` in `ui/ai/`), and the discard dialog; History and a finished workout's page with their ViewModels (`ui/history/`) and `defaultRoutineName` (`ui/routines/`); the buttons, `RoutineName`, `WorkoutRow`, `Stat`/`StatRow`, `WorkoutReport`, the labels (`durationText`, `localDate`, `shortLocalDate`, `localWeekday`, `localWeight`) and the platform seams `exerciseDisplayName`, `weekdayName`, `localVolume`, `dateText`, `decimalSeparator` and `nameOrder` (`ui/common/`), with `muscleGroupLabel` and `equipmentLabel`. Strings are Compose Resources (below, "Strings only in resources") |
@@ -85,7 +85,7 @@ Sections "Wear", "Server" and "Web" cover the last three, and "Apple Watch" the 
 (`org.jetbrains.kotlin.multiplatform`), so that the phone, the watch, the
 server, the web app and, later, an iOS app use the same code. Targets:
 `jvm()` (bytecode 17 like the app), `js()` (the browser, for `web/`) and
-the iOS app's `iosArm64()` and `iosSimulatorArm64()`. The iOS klibs compile on Linux too
+the iOS app's `iosArm64()` and `iosSimulatorArm64()`, and the Apple Watch app's `watchosArm64()`, `watchosDeviceArm64()` and `watchosSimulatorArm64()`. The iOS klibs compile on Linux too
 (`kotlin.native.enableKlibsCrossCompilation` in `gradle.properties`; the
 Kotlin/Native compiler lands in `~/.konan`), so
 `./gradlew :core:compileKotlinIosArm64` here, and CI, prove that
@@ -179,7 +179,7 @@ and the settings in DataStore (`datastore-preferences-core`). **`src/androidMain
 holds what needs Android: `TungContainer`, the database builders,
 WorkManager's `SyncWorker`, `EncryptedTokenStore`, the rest timer's alarm and
 alerts, the ongoing notification, push, Health Connect, the Wear state and
-`ExerciseNames`. **`src/appleMain`** (shared by the iPhone and the Apple Watch; `iosMain` and `watchosMain` hold only the two calls that differ, see "Apple Watch") holds the iOS actuals (below) and the
+`ExerciseNames`. **`src/appleMain`** (shared by the iPhone and the Apple Watch; `iosMain` holds only the two calls that differ, `watchosMain` those and the watch app's `watch/TungWatch`, see "Apple Watch") holds the iOS actuals (below) and the
 iPhone's own parts: `KeychainTokenStore` (the session token and the AI key,
 after first unlock, this device only; the Keychain outlives an uninstall, so
 `IosContainer` forgets both on a fresh install, one with no `tung.db` yet:
@@ -192,7 +192,7 @@ signed in, forgotten at sign-out) and `iosAppDirectory`/`iosSettingsDataStore`
 (`TungApp.swift`): the server's silent push and a `BGAppRefreshTask` call ui's
 `IosApp.kt` (`onApnsToken`, `syncInBackground`), which also holds the one
 `appContainer`, so a push that starts the app with no screen finds it.
-The iPhone's container is `IosContainer` here in `iosMain`, beside
+The iPhone's container is `IosContainer` here in `appleMain` (the Apple Watch builds it too, see "Apple Watch"), beside
 `TungContainer`'s layer; what lives in the app bundle comes in as functions
 (the catalogue files, which ui ships as iOS-only Compose Resources copied
 from `catalog/` by its `iosCatalogResources` task, and the "Rest over" text),

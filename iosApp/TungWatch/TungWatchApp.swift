@@ -74,11 +74,13 @@ final class WatchModel: ObservableObject {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    /// The rest ended with the app in front: the wrist taps, once per rest.
+    /// The rest ended with the app in front: the wrist taps, once per rest. A rest
+    /// that ended while the app was away had its notification; no tap then.
     private var buzzedFor: Int64 = 0
     func restEnded(at endsAtMillis: Int64) {
         guard buzzedFor != endsAtMillis else { return }
         buzzedFor = endsAtMillis
+        guard Date().timeIntervalSince1970 * 1000 - Double(endsAtMillis) < 3000 else { return }
         WKInterfaceDevice.current().play(.notification)
     }
     func finishWorkout() { core.finishWorkout { _ in } }
