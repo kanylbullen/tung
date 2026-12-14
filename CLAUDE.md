@@ -371,7 +371,8 @@ settings, and kept across sign-outs and an account switch's wipe.
 - **core, `WeightUnit.kt`** (pure, `WeightUnitTest`): `WeightUnit` (`KG`,
   `LB`, `key`, `fromKey`: unknown is kilograms), `KG_PER_LB` (0.45359237,
   exact), `kgToUnit`, `unitToKg`, `weightInUnit`, `formatWeightIn` (to
-  hundredths: 100 kg is "220,46" lb), `maxWeightIn` (999 kg is 2 202.4 lb)
+  hundredths: 100 kg is "220,46" lb), `maxWeightIn` (999 kg is 2 202.42 lb, rounded up so 999 kg's "2202,42" is
+  accepted, the kilos then clamped to 999)
   and `parseWeightToKg(text, unit, currentKg)`. **A weight typed in pounds is
   kept to a millionth of a kilo** (`unitToKg`; a kilo weight is typed to a
   hundredth), so it reads back exactly as typed: 225 lb is 102.058283 kg and
@@ -2257,7 +2258,8 @@ fallback, and only on a tap.
   One number needs a unit ("80 kilo", "8 reps") or a half ("82,5" is a
   weight); a bare "80" is `Unknown`. Two numbers are weight then reps ("80 8",
   "80 kg 8", "80 x 8"), or reps then weight when both carry their unit.
-  "plus/minus/upp/ner/up/down/add" + a number is kilos unless it says reps.
+  "plus/minus/upp/ner/up/down/add" + a number is a weight in the app's unit
+  unless it says reps, kilos or pounds.
   **Never guess:** number words written apart are tried both joined and not
   ("åttio åtta", "one hundred twenty-five"), and an utterance with more than
   one reading is `Unknown` ("one hundred twenty-five reps" is also 100 × 25).

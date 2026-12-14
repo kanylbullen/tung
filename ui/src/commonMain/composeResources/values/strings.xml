@@ -234,6 +234,7 @@
     <string name="stat_volume_lb">Volume, lb</string>
     <!-- Active workout -->
     <string name="input_error_weight">Enter a weight between 0 and 999, for example 82.5.</string>
+    <string name="input_error_weight_lb">Enter a weight between 0 and 2202, for example 185.</string>
     <string name="input_field_weight">Weight in kilos</string>
     <string name="input_field_weight_lb">Weight in pounds</string>
     <plurals name="input_minus_weight">

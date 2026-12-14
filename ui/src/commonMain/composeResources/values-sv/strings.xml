@@ -234,6 +234,7 @@
     <string name="stat_volume_lb">Volym, lb</string>
     <!-- Active workout -->
     <string name="input_error_weight">Skriv en vikt mellan 0 och 999, till exempel 82,5.</string>
+    <string name="input_error_weight_lb">Skriv en vikt mellan 0 och 2202, till exempel 185.</string>
     <string name="input_field_weight">Vikt i kilo</string>
     <string name="input_field_weight_lb">Vikt i pund</string>
     <plurals name="input_minus_weight">

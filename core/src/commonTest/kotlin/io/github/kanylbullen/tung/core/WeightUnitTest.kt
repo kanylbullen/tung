@@ -49,9 +49,13 @@ class WeightUnitTest {
 
     @Test
     fun theLimitIsTheSameWeightInEitherUnit() {
-        assertEquals(2202.4, maxWeightIn(WeightUnit.LB))
+        assertEquals(2202.42, maxWeightIn(WeightUnit.LB))
         assertEquals(2202.4, parseWeight("2202,4", WeightUnit.LB))
-        assertNull(parseWeight("2202,5", WeightUnit.LB))
+        assertNull(parseWeight("2202,43", WeightUnit.LB))
+        // The heaviest stored weight opens a sheet that takes it back unchanged.
+        assertEquals("2202,42", formatWeightIn(MAX_WEIGHT_KG, WeightUnit.LB))
+        assertEquals(MAX_WEIGHT_KG, parseWeightToKg("2202,42", WeightUnit.LB, currentKg = MAX_WEIGHT_KG))
+        assertEquals(true, parseWeightToKg("2202,42", WeightUnit.LB)!! <= MAX_WEIGHT_KG)
         assertNull(parseWeight("1000", WeightUnit.KG))
         assertEquals(1000.0, parseWeight("1000", WeightUnit.LB))
         val kg = parseWeightToKg("2202,4", WeightUnit.LB)!!
@@ -70,7 +74,7 @@ class WeightUnitTest {
         assertEquals(5.0, scale.stepAt(50.0))
         assertEquals(2.5, scale.stepBelow(50.0))
         assertEquals(1100.0, scale.max)
-        assertEquals(2202.4, stepWeight(2200.0, 1, scale, WeightUnit.LB))
+        assertEquals(2202.42, stepWeight(2200.0, 1, scale, WeightUnit.LB))
         assertEquals(230.0, scale.jumpTarget(226.0, toward = 225.0))
     }
 

@@ -59,7 +59,9 @@ fun AdjustScreen(
     unit: WeightUnit = WeightUnit.KG,
     onDone: (Double) -> Unit,
 ) {
-    var value by rememberSaveable { mutableDoubleStateOf(initial) }
+    // Keyed on the unit: if the phone switches it while the screen is open, the value starts again
+    // in the new unit rather than being read in it.
+    var value by rememberSaveable(unit) { mutableDoubleStateOf(initial) }
     val stepper = remember { RotaryStepper() }
     val view = LocalView.current
     val focusRequester = remember { FocusRequester() }

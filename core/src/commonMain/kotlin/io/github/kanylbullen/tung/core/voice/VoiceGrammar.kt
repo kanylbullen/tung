@@ -18,7 +18,8 @@ import kotlin.math.floor
  * - a command phrase, the whole utterance: "samma igen", "nästa", "lägg till
  *   set", "klar", "avsluta passet", "vila" (and their English twins);
  * - an adjustment: "plus"/"minus"/"upp"/"ner" (English "plus"/"minus"/"up"/
- *   "down"/"add") and one number, kilos unless it says reps; "one more rep",
+ *   "down"/"add") and one number, a weight in the app's unit unless it
+ *   says reps, kilos or pounds; "one more rep",
  *   "en rep till";
  * - values: one or two numbers, each with an optional unit. One number needs
  *   a unit ("80 kilo", "8 reps"), or a half to be a weight ("82,5"), since a
@@ -31,7 +32,7 @@ import kotlin.math.floor
  * may be one number or two ("åttio åtta"); every way of reading them is
  * tried, and only an utterance with exactly one meaning is understood.
  * Weights are 0–999 kg in steps of 0.5 of the unit they are spoken in; reps
- * are 0–999. A weight said without a unit is in the app's [WeightUnit]; one
+ * are 0–999 (2 202.42 lb, [maxWeightIn]). A weight said without a unit is in the app's [WeightUnit]; one
  * said with one ("80 kilo", "175 pounds", "80 pund") is in that unit, and
  * every weight in the intent is converted to kilograms.
  */
@@ -499,7 +500,7 @@ private fun interpret(tokens: List<Tok>, vocabulary: Vocabulary, sign: Int?, app
     }
 }
 
-/** A weight the app takes, in [unit]: 0–999 kg (2 202.4 lb) in steps of 0.5 of the unit. */
+/** A weight the app takes, in [unit]: 0–999 kg (2 202.42 lb) in steps of 0.5 of the unit. */
 private fun weight(v: Value, unit: WeightUnit): Double? = v.number.takeIf { it in 0.0..maxWeightIn(unit) && it * 2 == floor(it * 2) }
 
 /** A rep count: whole, 0–999. */

@@ -1427,7 +1427,7 @@ private fun weightSpec(initial: String, scale: RulerScale): NumberInputSpec {
             stepDescription(plusId, scale.stepAt(parseWeight(text, unit) ?: 0.0))
         },
         hint = stringResource(Res.string.input_hint),
-        errorText = stringResource(Res.string.input_error_weight),
+        errorText = stringResource(byUnit(Res.string.input_error_weight, Res.string.input_error_weight_lb)),
         doneText = stringResource(Res.string.input_done),
         minusText = stringResource(Res.string.input_minus),
         plusText = stringResource(Res.string.input_plus),
@@ -1435,7 +1435,8 @@ private fun weightSpec(initial: String, scale: RulerScale): NumberInputSpec {
         plusLabel = { text -> stepLabel(scale.stepAt(parseWeight(text, unit) ?: 0.0)) },
         isValid = { parseWeight(it, unit) != null },
         step = { text, steps -> sheetWeight(stepWeight(parseWeight(text, unit) ?: 0.0, steps, scale, unit)) },
-        sanitize = { text -> text.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
+        // Seven: "2202,42" lb, the heaviest.
+        sanitize = { text -> text.filter { it.isDigit() || it == ',' || it == '.' }.take(7) },
         ruler = scale,
         toValue = { parseWeight(it, unit) },
         fromValue = ::sheetWeight,

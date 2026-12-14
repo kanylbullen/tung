@@ -1,6 +1,6 @@
 package io.github.kanylbullen.tung.core
 
-import kotlin.math.floor
+import kotlin.math.ceil
 import kotlin.math.roundToLong
 
 /**
@@ -21,10 +21,15 @@ enum class WeightUnit(val key: String) {
 /** The international pound, exactly. */
 const val KG_PER_LB = 0.45359237
 
-/** The heaviest weight that can be typed in [unit]: [MAX_WEIGHT_KG] in it, rounded down to a tenth (2 202.4 lb). */
+/**
+ * The heaviest weight that can be typed in [unit]: [MAX_WEIGHT_KG] in it,
+ * rounded up to a hundredth (2 202.42 lb), so the heaviest stored weight
+ * (999 kg, shown as "2202,42" lb) still opens a sheet that accepts it.
+ * [parseWeightToKg] clamps the kilos to [MAX_WEIGHT_KG].
+ */
 fun maxWeightIn(unit: WeightUnit): Double = when (unit) {
     WeightUnit.KG -> MAX_WEIGHT_KG
-    WeightUnit.LB -> floor(MAX_WEIGHT_KG / KG_PER_LB * 10) / 10
+    WeightUnit.LB -> ceil(MAX_WEIGHT_KG / KG_PER_LB * 100) / 100
 }
 
 /** [kg] in [unit], unrounded; [formatWeightIn] rounds it for show. */
