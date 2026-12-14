@@ -33,6 +33,8 @@ struct AdjustView: View {
             }
             Button("Save") { save() }
                 .buttonStyle(.borderedProminent)
+                // Dark text on the accent, as on the phone (white on it is 1.9:1).
+                .foregroundStyle(.black)
         }
         .onAppear {
             guard !loaded else { return }

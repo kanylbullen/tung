@@ -81,11 +81,13 @@ struct ExercisePage: View {
                 if let set, !set.completed {
                     Button("Log set") { model.logSet(set.setId) }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(.black)
                         .disabled(set.reps <= 0)
                 } else {
                     Text("All sets logged").font(.footnote).foregroundStyle(.secondary)
                     Button("Add set") { model.addSet(exercise.workoutExerciseId) }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(.black)
                 }
                 if !exercise.lastTime.isEmpty {
                     Text("Last: \(exercise.lastTime.map { "\(formatWeight($0.weightKg)) × \($0.reps)" }.joined(separator: ", "))")
