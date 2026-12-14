@@ -1,7 +1,9 @@
 package io.github.kanylbullen.tung.core.voice
 
 import io.github.kanylbullen.tung.core.MAX_REPS
-import io.github.kanylbullen.tung.core.MAX_WEIGHT_KG
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.core.maxWeightIn
+import io.github.kanylbullen.tung.core.unitToKg
 import io.github.kanylbullen.tung.core.composeDiacritics
 import kotlin.math.floor
 
@@ -28,11 +30,14 @@ import kotlin.math.floor
  * "sjuttiofem", "two and a half", "åttio komma fem"). Words written apart
  * may be one number or two ("åttio åtta"); every way of reading them is
  * tried, and only an utterance with exactly one meaning is understood.
- * Weights are 0–999 kg in steps of 0.5; reps are 0–999.
+ * Weights are 0–999 kg in steps of 0.5 of the unit they are spoken in; reps
+ * are 0–999. A weight said without a unit is in the app's [WeightUnit]; one
+ * said with one ("80 kilo", "175 pounds", "80 pund") is in that unit, and
+ * every weight in the intent is converted to kilograms.
  */
 
 /** [text], one utterance in [language], as the intent it asks for. */
-fun parseUtterance(text: String, language: VoiceLanguage): VoiceIntent {
+fun parseUtterance(text: String, language: VoiceLanguage, unit: WeightUnit = WeightUnit.KG): VoiceIntent {
     val unknown = VoiceIntent.Unknown(text.trim())
     val vocabulary = vocabularyOf(language)
     val words = vocabulary.stripCourtesy(normalizeUtterance(text))
@@ -54,7 +59,7 @@ fun parseUtterance(text: String, language: VoiceLanguage): VoiceIntent {
     if (rest.isEmpty()) return unknown
 
     val tokens = vocabulary.tokenize(rest)
-    val meanings = readings(tokens, vocabulary.joiner).mapNotNull { interpret(it, vocabulary, sign) }.toSet()
+    val meanings = readings(tokens, vocabulary.joiner).mapNotNull { interpret(it, vocabulary, sign, unit) }.toSet()
     return meanings.singleOrNull() ?: unknown
 }
 
@@ -130,6 +135,8 @@ private sealed interface Tok {
 private class Vocabulary(
     val morphs: Map<String, Morph>,
     val weightUnits: Set<String>,
+    /** "pounds", "lbs", "pund": a weight in pounds, whatever the app's unit. */
+    val poundUnits: Set<String>,
     val repsUnits: Set<String>,
     /** Words before a number that make it a weight: "vikt 80". */
     val weightWords: Set<String>,
@@ -155,6 +162,7 @@ private class Vocabulary(
     /** Every word the grammar knows, for [worthAskingAssistant]: what is left over may be an exercise's name. */
     val grammarWords: Set<String> = buildSet {
         addAll(weightUnits)
+        addAll(poundUnits)
         addAll(repsUnits)
         addAll(weightWords)
         add(joiner)
@@ -233,6 +241,7 @@ private fun num(value: Double, morphs: List<Morph>? = null) = Tok.Num(value, mor
 private val SWEDISH = Vocabulary(
     morphs = SWEDISH_MORPHS,
     weightUnits = setOf("kilo", "kg", "kilogram", "kilon"),
+    poundUnits = setOf("pund", "punden", "lb", "lbs"),
     repsUnits = setOf("reps", "rep", "repetitioner", "repetition", "gånger", "gång"),
     weightWords = setOf("vikt", "vikten"),
     joiner = "och",
@@ -270,6 +279,7 @@ private val SWEDISH = Vocabulary(
 private val ENGLISH = Vocabulary(
     morphs = ENGLISH_MORPHS,
     weightUnits = setOf("kilo", "kilos", "kg", "kgs", "kilogram", "kilograms", "kilogramme", "kilogrammes"),
+    poundUnits = setOf("pound", "pounds", "lb", "lbs"),
     repsUnits = setOf("reps", "rep", "repetitions", "repetition", "times", "time"),
     weightWords = setOf("weight"),
     joiner = "and",
@@ -369,7 +379,16 @@ private fun joined(tokens: List<Tok>, links: Map<Int, Link>): List<Tok>? {
 
 // --- one reading → one intent ---
 
-private enum class Measure { WEIGHT, REPS }
+/**
+ * A weight in kilos, in pounds, or in the app's unit ("vikt 80": a weight,
+ * but no unit said), or reps.
+ */
+private enum class Measure(val isWeight: Boolean, val weightUnit: WeightUnit?) {
+    KILOS(true, WeightUnit.KG),
+    POUNDS(true, WeightUnit.LB),
+    WEIGHT(true, null),
+    REPS(false, null),
+}
 
 private data class Value(val number: Double, val fraction: Boolean)
 
@@ -382,8 +401,17 @@ private sealed interface Elem {
 
 private data class Group(val value: Value, val unit: Measure?)
 
-/** One reading as an intent, or null when it is not one of the patterns. [sign] is set after "plus"/"minus". */
-private fun interpret(tokens: List<Tok>, vocabulary: Vocabulary, sign: Int?): VoiceIntent? {
+/**
+ * One reading as an intent, or null when it is not one of the patterns.
+ * [sign] is set after "plus"/"minus"; [appUnit] is the unit of a weight said
+ * without one.
+ */
+private fun interpret(tokens: List<Tok>, vocabulary: Vocabulary, sign: Int?, appUnit: WeightUnit): VoiceIntent? {
+    /** [g]'s weight in kilograms, if it is a valid one in the unit it was said in. */
+    fun weightOf(g: Group): Double? {
+        val unit = g.unit?.weightUnit ?: appUnit
+        return weight(g.value, unit)?.let { unitToKg(it, unit) }
+    }
     val elems = mutableListOf<Elem>()
     for (t in tokens) {
         when (t) {
@@ -400,7 +428,8 @@ private fun interpret(tokens: List<Tok>, vocabulary: Vocabulary, sign: Int?): Vo
                 elems[elems.size - 1] = Elem.Number(Value(number, fraction = true))
             }
             is Tok.Word -> when (t.text) {
-                in vocabulary.weightUnits -> elems += Elem.Of(Measure.WEIGHT)
+                in vocabulary.weightUnits -> elems += Elem.Of(Measure.KILOS)
+                in vocabulary.poundUnits -> elems += Elem.Of(Measure.POUNDS)
                 in vocabulary.repsUnits -> elems += Elem.Of(Measure.REPS)
                 in vocabulary.weightWords -> elems += Elem.WeightWord
                 "x" -> elems += Elem.Times
@@ -424,8 +453,8 @@ private fun interpret(tokens: List<Tok>, vocabulary: Vocabulary, sign: Int?): Vo
                 val n = elems.getOrNull(i + 1) as? Elem.Number ?: return null
                 val after = (elems.getOrNull(i + 2) as? Elem.Of)?.unit
                 if (after == Measure.REPS) return null
-                groups += Group(n.value, Measure.WEIGHT)
-                i += if (after == Measure.WEIGHT) 3 else 2
+                groups += Group(n.value, after ?: Measure.WEIGHT)
+                i += if (after != null) 3 else 2
             }
             Elem.Times -> {
                 if (times || groups.size != 1) return null
@@ -441,7 +470,7 @@ private fun interpret(tokens: List<Tok>, vocabulary: Vocabulary, sign: Int?): Vo
         val g = groups.singleOrNull() ?: return null
         return when (g.unit) {
             Measure.REPS -> reps(g.value)?.takeIf { it > 0 }?.let { VoiceIntent.AdjustReps(sign * it) }
-            Measure.WEIGHT, null -> weight(g.value)?.takeIf { it > 0.0 }?.let { VoiceIntent.AdjustWeight(sign * it) }
+            Measure.KILOS, Measure.POUNDS, Measure.WEIGHT, null -> weightOf(g)?.takeIf { it > 0.0 }?.let { VoiceIntent.AdjustWeight(sign * it) }
         }
     }
 
@@ -449,20 +478,20 @@ private fun interpret(tokens: List<Tok>, vocabulary: Vocabulary, sign: Int?): Vo
         1 -> {
             val g = groups[0]
             when (g.unit) {
-                Measure.WEIGHT -> weight(g.value)?.let { VoiceIntent.SetWeightAndReps(it, null) }
+                Measure.KILOS, Measure.POUNDS, Measure.WEIGHT -> weightOf(g)?.let { VoiceIntent.SetWeightAndReps(it, null) }
                 Measure.REPS -> reps(g.value)?.let { VoiceIntent.SetWeightAndReps(null, it) }
                 // A bare whole number could be either; a half can only be a weight.
-                null -> if (g.value.fraction) weight(g.value)?.let { VoiceIntent.SetWeightAndReps(it, null) } else null
+                null -> if (g.value.fraction) weightOf(g)?.let { VoiceIntent.SetWeightAndReps(it, null) } else null
             }
         }
         2 -> {
             val (a, b) = groups
-            val (w, r) = when (a.unit to b.unit) {
-                Measure.WEIGHT to Measure.REPS, Measure.WEIGHT to null, null to Measure.REPS, null to null -> a to b
-                Measure.REPS to Measure.WEIGHT -> b to a
+            val (w, r) = when {
+                a.unit != Measure.REPS && b.unit in setOf(Measure.REPS, null) -> a to b
+                a.unit == Measure.REPS && b.unit?.isWeight == true -> b to a
                 else -> return null
             }
-            val kg = weight(w.value) ?: return null
+            val kg = weightOf(w) ?: return null
             val count = reps(r.value) ?: return null
             VoiceIntent.SetWeightAndReps(kg, count)
         }
@@ -470,8 +499,8 @@ private fun interpret(tokens: List<Tok>, vocabulary: Vocabulary, sign: Int?): Vo
     }
 }
 
-/** A weight the app takes: 0–999 kg in steps of 0.5. */
-private fun weight(v: Value): Double? = v.number.takeIf { it in 0.0..MAX_WEIGHT_KG && it * 2 == floor(it * 2) }
+/** A weight the app takes, in [unit]: 0–999 kg (2 202.4 lb) in steps of 0.5 of the unit. */
+private fun weight(v: Value, unit: WeightUnit): Double? = v.number.takeIf { it in 0.0..maxWeightIn(unit) && it * 2 == floor(it * 2) }
 
 /** A rep count: whole, 0–999. */
 private fun reps(v: Value): Int? = v.number.takeIf { !v.fraction && it in 0.0..MAX_REPS.toDouble() }?.toInt()

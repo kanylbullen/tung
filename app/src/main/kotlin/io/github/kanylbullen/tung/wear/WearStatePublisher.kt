@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.wear
 
+import io.github.kanylbullen.tung.core.WeightUnit
 import android.content.Context
 import android.util.Log
 import io.github.kanylbullen.tung.core.wear.WatchProtocol
@@ -53,8 +54,9 @@ class WearStatePublisher(
     clock: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     exercises: ExerciseRepository? = null,
+    weightUnit: Flow<WeightUnit> = flowOf(WeightUnit.KG),
 ) {
-    private val source = WatchStateSource(context, workouts, routines, restTimer, restChanges, WearSelectionHolder(), serverUrl, clock, exercises)
+    private val source = WatchStateSource(context, workouts, routines, restTimer, restChanges, WearSelectionHolder(), serverUrl, clock, exercises, weightUnit)
 
     /** The watch's current-set selection, set by [WearCommandHandler]. */
     val selection: WearSelectionHolder get() = source.selection

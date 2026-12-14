@@ -54,6 +54,13 @@ class OngoingWorkoutTest {
         ongoingWorkout(workout, exercises.toList(), emptyMap()) { it.exercise.name }
 
     @Test
+    fun theChipShowsPoundsWhenTheDeviceDoes() {
+        val squat = ongoing(exercise("squat", 0, Triple(io.github.kanylbullen.tung.core.unitToKg(225.0, io.github.kanylbullen.tung.core.WeightUnit.LB), 5, false)))
+        assertEquals("102.06×5", squat.chipText(context))
+        assertEquals("225×5", squat.copy(weightUnit = io.github.kanylbullen.tung.core.WeightUnit.LB).chipText(context))
+    }
+
+    @Test
     fun theChipShowsTheCurrentSetsNumbers() {
         val bench = ongoing(exercise("bench", 0, Triple(80.0, 8, true), Triple(82.5, 6, false)))
         assertEquals("s-bench-1", bench.logSetId)

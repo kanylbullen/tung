@@ -286,3 +286,40 @@ class VoiceGrammarTest {
         }
     }
 }
+
+/** Pounds: said with the unit in either language, or bare when the app's unit is pounds; always kilograms out. */
+class VoiceGrammarPoundsTest {
+
+    private fun lb(value: Double) = io.github.kanylbullen.tung.core.unitToKg(value, io.github.kanylbullen.tung.core.WeightUnit.LB)
+    private val LB = io.github.kanylbullen.tung.core.WeightUnit.LB
+
+    @Test
+    fun poundsSaidWithTheUnitAreConvertedInAKilogramApp() {
+        assertEquals(SetWeightAndReps(lb(225.0), 5), parseUtterance("225 pounds 5 reps", ENGLISH))
+        assertEquals(SetWeightAndReps(lb(225.0), 5), parseUtterance("225 lbs 5", ENGLISH))
+        assertEquals(SetWeightAndReps(lb(225.0), 5), parseUtterance("225lb x 5", ENGLISH))
+        assertEquals(SetWeightAndReps(lb(135.0), null), parseUtterance("one hundred thirty-five pounds", ENGLISH))
+        assertEquals(SetWeightAndReps(lb(47.5), null), parseUtterance("forty-seven and a half pounds", ENGLISH))
+        assertEquals(SetWeightAndReps(lb(200.0), 8), parseUtterance("tvåhundra pund åtta reps", SWEDISH))
+        assertEquals(SetWeightAndReps(lb(200.0), 8), parseUtterance("8 reps 200 pund", SWEDISH))
+        assertEquals(AdjustWeight(lb(5.0)), parseUtterance("plus five pounds", ENGLISH))
+        assertEquals(AdjustWeight(-lb(10.0)), parseUtterance("minus tio pund", SWEDISH))
+    }
+
+    @Test
+    fun aBareWeightIsInTheAppsUnit() {
+        assertEquals(SetWeightAndReps(lb(185.0), 8), parseUtterance("185 8", ENGLISH, LB))
+        assertEquals(SetWeightAndReps(lb(185.0), 8), parseUtterance("185 x 8", ENGLISH, LB))
+        assertEquals(SetWeightAndReps(lb(82.5), null), parseUtterance("82,5", SWEDISH, LB))
+        assertEquals(AdjustWeight(lb(5.0)), parseUtterance("plus five", ENGLISH, LB))
+        assertEquals(SetWeightAndReps(80.0, 8), parseUtterance("80 kilo 8 reps", ENGLISH, LB))
+        assertEquals(SetWeightAndReps(lb(1000.0), null), parseUtterance("1000 pounds", ENGLISH, LB))
+        assertEquals(Unknown("1000 kilo"), parseUtterance("1000 kilo", ENGLISH, LB))
+    }
+
+    @Test
+    fun twoWeightsAreNotAReading() {
+        assertEquals(Unknown("80 kilo 100 pounds"), parseUtterance("80 kilo 100 pounds", ENGLISH))
+        assertFalse(worthAskingAssistant("100 pounds 8 reps", ENGLISH))
+    }
+}

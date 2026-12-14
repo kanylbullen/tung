@@ -34,6 +34,7 @@ class LocalWatchBackend(container: TungContainer, context: Context) : WatchBacke
         restTimer = container.restTimer,
         restChanges = container.settings.data,
         exerciseRepository = container.exerciseRepository,
+        weightUnit = container.weightUnitSettings.unit,
     )
     private val commands = LocalWatchCommands(container.commands, container.workoutRepository, container.restTimer, source.selection)
 

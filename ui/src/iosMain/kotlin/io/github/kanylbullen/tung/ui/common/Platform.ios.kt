@@ -80,8 +80,8 @@ private val volumeFormat: NSNumberFormatter by lazy {
     }
 }
 
-actual fun localVolume(kg: Double): String =
-    volumeFormat.stringFromNumber(NSNumber(kg.roundToLong().toDouble())) ?: kg.roundToLong().toString()
+actual fun localWholeNumber(value: Double): String =
+    volumeFormat.stringFromNumber(NSNumber(value.roundToLong().toDouble())) ?: value.roundToLong().toString()
 
 internal actual fun dateText(epochMillis: Long, pattern: String, patternWithYear: String): String {
     val date = NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0)

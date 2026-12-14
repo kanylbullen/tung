@@ -1,5 +1,7 @@
 package io.github.kanylbullen.tung.ui.home
 
+import io.github.kanylbullen.tung.ui.common.weightUnitSymbol
+import io.github.kanylbullen.tung.ui.common.byUnit
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import io.github.kanylbullen.tung.ui.resources.*
@@ -340,7 +342,7 @@ private fun ThisWeekSection(week: WeekUi, today: LocalDate) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        stringResource(Res.string.workout_unit_kg),
+                        weightUnitSymbol(),
                         style = MaterialTheme.typography.titleLarge,
                         color = Tung.colors.muted,
                         maxLines = 1,
@@ -358,7 +360,7 @@ private fun ThisWeekSection(week: WeekUi, today: LocalDate) {
                 val lastWeek = totals.lastWeek.takeIf { totals.workouts == 0 && it.workouts > 0 }
                 if (lastWeek != null) {
                     Text(
-                        stringResource(Res.string.home_week_last, localVolume(lastWeek.volumeKg)),
+                        stringResource(byUnit(Res.string.home_week_last, Res.string.home_week_last_lb), localVolume(lastWeek.volumeKg)),
                         style = MaterialTheme.typography.bodyLarge,
                         color = Tung.colors.muted,
                     )

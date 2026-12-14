@@ -1,5 +1,11 @@
 package io.github.kanylbullen.tung.wear.ui
 
+import io.github.kanylbullen.tung.core.formatWeight
+import io.github.kanylbullen.tung.core.parseWeightToKg
+import io.github.kanylbullen.tung.core.weightInUnit
+import io.github.kanylbullen.tung.core.weightRulerFor
+import io.github.kanylbullen.tung.core.WeightUnit
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -43,6 +49,8 @@ fun WatchApp(viewModel: WatchViewModel, accountViewModel: AccountViewModel) {
     // The page the exercise list asked for; the workout screen takes it and clears it.
     var jumpToPage by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    // Weights in the phone's unit (the state carries it; a standalone watch's is its own copy).
+    CompositionLocalProvider(LocalWeightUnit provides (ui.state?.unit ?: WeightUnit.KG)) {
     SwipeDismissableNavHost(navController = navController, startDestination = MAIN) {
         composable(MAIN) {
             val state = ui.state
@@ -139,6 +147,7 @@ fun WatchApp(viewModel: WatchViewModel, accountViewModel: AccountViewModel) {
             val field = entry.arguments?.getString("field")?.let { name -> AdjustField.entries.firstOrNull { it.name == name } }
             val setId = entry.arguments?.getString("setId")
             val set = setId?.let { ui.state?.set(it) }
+            val unit = LocalWeightUnit.current
             if (field == null || set == null) {
                 // The set is gone (the workout was finished or the set deleted on the phone).
                 LaunchedEffect(Unit) { navController.popBackStack() }
@@ -146,17 +155,22 @@ fun WatchApp(viewModel: WatchViewModel, accountViewModel: AccountViewModel) {
             }
             AdjustScreen(
                 field = field,
-                initial = if (field == AdjustField.Weight) set.weightKg else set.reps.toDouble(),
-                weightScale = ui.state?.exerciseOf(set.setId)?.weightScale ?: WEIGHT_RULER,
+                initial = if (field == AdjustField.Weight) weightInUnit(set.weightKg, unit) else set.reps.toDouble(),
+                unit = unit,
+                weightScale = ui.state?.exerciseOf(set.setId)?.weightScaleIn(unit) ?: weightRulerFor(null, unit),
                 onDone = { value ->
                     when (field) {
-                        AdjustField.Weight -> if (value != set.weightKg) viewModel.setWeight(set.setId, value)
+                        // The screen works in the unit shown; the phone gets kilograms, and only for a change.
+                        AdjustField.Weight -> parseWeightToKg(formatWeight(value), unit, set.weightKg)
+                            ?.takeIf { it != set.weightKg }
+                            ?.let { viewModel.setWeight(set.setId, it) }
                         AdjustField.Reps -> if (value.roundToInt() != set.reps) viewModel.setReps(set.setId, value.roundToInt())
                     }
                     navController.popBackStack()
                 },
             )
         }
+    }
     }
 }
 

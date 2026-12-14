@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.core.wear
 
+import io.github.kanylbullen.tung.core.WeightUnit
 import io.github.kanylbullen.tung.core.Equipment
 import io.github.kanylbullen.tung.core.LoggedSet
 import io.github.kanylbullen.tung.core.RestTimer
@@ -86,6 +87,14 @@ data class WatchWorkoutState(
      * ignores it, an older phone leaves it out.
      */
     val defaultRestSeconds: Int? = null,
+    /**
+     * The key of the unit the phone shows weights in (`WeightUnit.key`,
+     * Settings → Training), or null for kilograms. The watch shows and steps
+     * weights in it ([unit]) and a standalone watch stores it as its own, like
+     * [defaultRestSeconds]; every weight on the wire stays in kilograms.
+     * Additive: an older watch shows kilograms, an older phone leaves it out.
+     */
+    val weightUnit: String? = null,
     /** Epoch millis on the phone when this state was built. */
     val updatedAt: Long,
     val version: Int = WatchProtocol.VERSION,
@@ -112,6 +121,9 @@ data class WatchWorkoutState(
     val lastInputAt: Long? = null,
 ) {
     val isActive: Boolean get() = workoutId != null
+
+    /** The unit to show weights in ([weightUnit]); kilograms when the phone sent none. */
+    val unit: WeightUnit get() = WeightUnit.fromKey(weightUnit)
 
     fun exerciseOf(setId: String): WatchExercise? = exercises.firstOrNull { e -> e.sets.any { it.setId == setId } }
 
@@ -140,8 +152,11 @@ data class WatchExercise(
      */
     val equipment: String? = null,
 ) {
-    /** The weight ruler of this exercise's equipment. */
-    val weightScale: RulerScale get() = weightRulerFor(equipment?.let(Equipment::fromKey))
+    /** The weight ruler of this exercise's equipment, in kilograms. */
+    val weightScale: RulerScale get() = weightScaleIn(WeightUnit.KG)
+
+    /** The weight ruler of this exercise's equipment in [unit]. */
+    fun weightScaleIn(unit: WeightUnit): RulerScale = weightRulerFor(equipment?.let(Equipment::fromKey), unit)
 }
 
 /** An exercise the watch can add: its row id and its name in the phone's language. */

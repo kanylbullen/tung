@@ -43,7 +43,7 @@ fun WorkoutRow(row: WorkoutSummaryRow, onClick: () -> Unit) {
     ).joinToString(sep)
     val volume = buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Tung.colors.text)) { append(localVolume(row.volumeKg)) }
-        withStyle(SpanStyle(fontSize = 12.sp, color = Tung.colors.muted)) { append(" "); append(stringResource(Res.string.workout_unit_kg)) }
+        withStyle(SpanStyle(fontSize = 12.sp, color = Tung.colors.muted)) { append(" "); append(weightUnitSymbol()) }
     }
     Row(
         modifier = Modifier

@@ -1,5 +1,9 @@
 package io.github.kanylbullen.tung.ui.progress
 
+import io.github.kanylbullen.tung.ui.common.localWholeNumber
+import io.github.kanylbullen.tung.core.kgToUnit
+import io.github.kanylbullen.tung.ui.common.LocalWeightUnit
+import io.github.kanylbullen.tung.ui.common.byUnit
 import org.jetbrains.compose.resources.stringResource
 import io.github.kanylbullen.tung.ui.resources.*
 import androidx.compose.foundation.clickable
@@ -125,17 +129,19 @@ private fun Overview(state: ProgressUiState) {
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             height = 120.dp,
         )
-        ProgressMuted(stringResource(Res.string.progress_volume_per_week), Modifier.padding(top = 8.dp))
+        ProgressMuted(stringResource(byUnit(Res.string.progress_volume_per_week, Res.string.progress_volume_per_week_lb)), Modifier.padding(top = 8.dp))
+        val unit = LocalWeightUnit.current
         BarChart(
-            values = weeks.map { it.volumeKg },
+            // In the screens' unit, so the axis's ticks are round numbers of it.
+            values = weeks.map { kgToUnit(it.volumeKg, unit) },
             summary = stringResource(
-                Res.string.progress_volume_summary,
+                byUnit(Res.string.progress_volume_summary, Res.string.progress_volume_summary_lb),
                 localVolume(weeks.sumOf { it.volumeKg }),
                 localVolume(weeks.lastOrNull()?.volumeKg ?: 0.0),
             ),
             firstLabel = first,
             lastLabel = last,
-            yLabel = { localVolume(it) },
+            yLabel = { localWholeNumber(it) },
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             height = 120.dp,
         )
@@ -165,11 +171,11 @@ private fun changeText(trend: RowTrend, metric: ProgressMetric, range: ProgressR
 @Composable
 private fun latestText(metric: ProgressMetric, kg: Double): String = stringResource(
     when (metric) {
-        ProgressMetric.E1RM -> Res.string.progress_e1rm_value
-        ProgressMetric.VOLUME -> Res.string.progress_session_volume_value
-        ProgressMetric.WEEKLY_VOLUME -> Res.string.progress_weekly_volume_value
+        ProgressMetric.E1RM -> byUnit(Res.string.progress_e1rm_value, Res.string.progress_e1rm_value_lb)
+        ProgressMetric.VOLUME -> byUnit(Res.string.progress_session_volume_value, Res.string.progress_session_volume_value_lb)
+        ProgressMetric.WEEKLY_VOLUME -> byUnit(Res.string.progress_weekly_volume_value, Res.string.progress_weekly_volume_value_lb)
         // Not offered on the rows (TREND_METRICS).
-        ProgressMetric.TOP_SET -> Res.string.progress_kg
+        ProgressMetric.TOP_SET -> byUnit(Res.string.progress_kg, Res.string.progress_lb)
     },
     metricText(metric, kg),
 )
@@ -189,7 +195,8 @@ private fun ExerciseRow(
         trend.latest?.let { latestText(metric, it) },
         changeText(trend, metric, range),
     ).joinToString(stringResource(Res.string.row_separator))
-    val spark = trend.values
+    val unit = LocalWeightUnit.current
+    val spark = trend.values.map { kgToUnit(it, unit) }
     val open = stringResource(Res.string.progress_open_exercise, name)
     Row(
         modifier = Modifier
