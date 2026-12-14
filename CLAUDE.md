@@ -2273,7 +2273,14 @@ fallback, and only on a tap.
 (`docs/architecture.md`, steps 5 and 6). Package
 `io.github.kanylbullen.tung.server`, run with `./gradlew :server:run` (needs
 `DATABASE_URL`; see `server/README.md` for the environment), shipped as
-`server/Dockerfile` with `deploy/docker-compose.yml`.
+`server/Dockerfile` with `deploy/docker-compose.yml`. **The image is
+published** to `ghcr.io/kanylbullen/tung-server` by
+`.github/workflows/server-image.yml` (amd64 and arm64, each built natively
+on its own runner and joined into one manifest): `latest` and `sha-<7>` from
+`main`, `1.2.3` and `1.2` from a tag `v1.2.3`; pushes that touch only the
+phone, watch, iPhone or docs are skipped. The compose file pulls it
+(`TUNG_VERSION` pins one, `pull_policy: missing`), and `--build` still builds
+from the checkout.
 
 - **Stack:** Ktor 3.0.3 on Netty (content negotiation with kotlinx JSON,
   bearer auth, call logging, status pages, CORS, rate limit, Swagger UI),
