@@ -5,13 +5,17 @@ data. Our hosted instance runs the same image.
 
 ## Run
 
-Needs Docker with Compose. From a checkout of the repository:
+Needs Docker with Compose. The server runs from a published image,
+`ghcr.io/kanylbullen/tung-server` (amd64 and arm64, built from `main` by
+`.github/workflows/server-image.yml`), so no Java or build is needed on the
+host. From a checkout of the repository, or just `deploy/docker-compose.yml`
+and `deploy/.env.example` copied into one directory:
 
 ```sh
 cd deploy
 cp .env.example .env
 # Set POSTGRES_PASSWORD (openssl rand -base64 32) and TUNG_PUBLIC_URL in .env
-docker compose up -d --build
+docker compose up -d
 curl http://127.0.0.1:8080/healthz          # {"status":"ok"}
 ```
 
@@ -40,11 +44,16 @@ same disk as the volume is not a backup.
 ## Upgrade
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
-Database migrations run when the server starts.
+Database migrations run when the server starts. `latest` follows `main`;
+set `TUNG_VERSION` in `.env` to a release (`1.2.3`) or a commit
+(`sha-abc1234`) to upgrade only when you choose, and back up first.
+
+To build the image from your checkout instead (a fork, a local change):
+`git pull && docker compose up -d --build`.
 
 ## The apps
 

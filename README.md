@@ -112,7 +112,8 @@ instance at [tung.xuper.fun](https://tung.xuper.fun/) and your own.
   a local model) can log a set, answer "what did I bench last time", or save
   a program it wrote from your history.
 - **Self-hosting** with one Docker image and Postgres: `docker compose up` in
-  [`deploy/`](deploy/README.md).
+  [`deploy/`](deploy/README.md) runs `ghcr.io/kanylbullen/tung-server`
+  (amd64 and arm64).
 
 ## Try it
 
