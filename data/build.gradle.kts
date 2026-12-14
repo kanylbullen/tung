@@ -26,6 +26,17 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    // The Apple Watch app (iosApp/TungWatch): its SwiftUI screens call `watch/TungWatch` in
+    // watchosMain through this static framework. arm64_32 for the watches before Series 9,
+    // arm64 for the later ones, and the simulator.
+    listOf(watchosArm64(), watchosDeviceArm64(), watchosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "TungWatchCore"
+            isStatic = true
+            // core's types (WatchWorkoutState, WatchSet …) under their own names in Swift.
+            export(project(":core"))
+        }
+    }
 
     compilerOptions {
         // Room's @ConstructedBy needs an `expect object`; expect/actual classes are still Beta.
@@ -45,7 +56,7 @@ kotlin {
 
             // Small state outside Room (the rest timer, sync's settings). At least 1.1.3: before it a read
             // that raced the file's very first write (a fresh install) threw FileNotFoundException.
-            api("androidx.datastore:datastore-preferences-core:1.1.7")
+            api("androidx.datastore:datastore-preferences-core:1.2.0")
 
             // Sync with tung-server and the assistant's provider: Ktor client, kotlinx JSON; the engine is each platform's.
             api("io.ktor:ktor-client-core:3.0.3")
@@ -60,7 +71,7 @@ kotlin {
             // setShortCriticalText, ongoing/OngoingWorkoutNotifier.kt); it needs compileSdk 36.
             implementation("androidx.core:core-ktx:1.17.0")
             api("androidx.room:room-ktx:2.8.5")
-            api("androidx.datastore:datastore-preferences:1.1.7")
+            api("androidx.datastore:datastore-preferences:1.2.0")
 
             // OkHttp as Ktor's engine, WorkManager for the background sync, the session token in EncryptedSharedPreferences.
             implementation("io.ktor:ktor-client-okhttp:3.0.3")
@@ -80,13 +91,13 @@ kotlin {
             // carries the library unused.
             implementation("androidx.health.connect:connect-client:1.1.0")
         }
-        iosMain.dependencies {
+        appleMain.dependencies {
             // SQLite compiled from source, the same on every iPhone; Ktor's engine over NSURLSession.
             implementation("androidx.sqlite:sqlite-bundled:2.6.2")
             implementation("io.ktor:ktor-client-darwin:3.0.3")
         }
-        // IosDatabaseTest: Room over the bundled SQLite on a simulator (CI's `ios` job; a Mac).
-        iosTest.dependencies {
+        // IosDatabaseTest: Room over the bundled SQLite on an iPhone and an Apple Watch simulator (CI's `ios` job; a Mac).
+        appleTest.dependencies {
             implementation(kotlin("test"))
         }
         androidUnitTest.dependencies {
@@ -155,4 +166,7 @@ dependencies {
     add("kspAndroid", "androidx.room:room-compiler:2.8.5")
     add("kspIosArm64", "androidx.room:room-compiler:2.8.5")
     add("kspIosSimulatorArm64", "androidx.room:room-compiler:2.8.5")
+    add("kspWatchosArm64", "androidx.room:room-compiler:2.8.5")
+    add("kspWatchosSimulatorArm64", "androidx.room:room-compiler:2.8.5")
+    add("kspWatchosDeviceArm64", "androidx.room:room-compiler:2.8.5")
 }

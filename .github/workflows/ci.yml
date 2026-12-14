@@ -74,8 +74,8 @@ jobs:
       # core's, data's and ui's iOS klibs are compiled too (cross-compiled, no Mac):
       # that is what proves their commonMain has no JVM-only code (CLAUDE.md,
       # "core/" and "data/"). The web app has its own job below.
-      - name: Build debug APK, compile core, data and ui for iOS and run unit tests
-        run: ./gradlew assembleDebug :wear:assembleDebug :core:compileKotlinIosArm64 :core:compileKotlinIosSimulatorArm64 :data:compileKotlinIosArm64 :data:compileKotlinIosSimulatorArm64 :ui:compileKotlinIosArm64 :ui:compileKotlinIosSimulatorArm64 test -x :server:test --no-daemon --stacktrace
+      - name: Build debug APK, compile core, data and ui for iOS, data for watchOS, and run unit tests
+        run: ./gradlew assembleDebug :wear:assembleDebug :core:compileKotlinIosArm64 :core:compileKotlinIosSimulatorArm64 :data:compileKotlinIosArm64 :data:compileKotlinIosSimulatorArm64 :ui:compileKotlinIosArm64 :ui:compileKotlinIosSimulatorArm64 :data:compileKotlinWatchosArm64 :data:compileKotlinWatchosDeviceArm64 :data:compileKotlinWatchosSimulatorArm64 test -x :server:test --no-daemon --stacktrace
 
       # What Play checks at upload, checked here first: the phone app targets
       # 36 (Play's requirement since 2026-08-31), the watch app 35 (deploy/play.md).
@@ -162,14 +162,16 @@ jobs:
       # core's commonTest runs here too, so a platform difference in commonMain
       # (a regex Kotlin/Native lacks) fails here and not on a phone.
       - name: Run the iOS tests on a simulator and link the framework
-        run: ./gradlew :core:iosSimulatorArm64Test :data:iosSimulatorArm64Test :ui:linkDebugFrameworkIosSimulatorArm64 :ui:linkReleaseFrameworkIosArm64 --no-daemon --stacktrace
+        run: ./gradlew :core:iosSimulatorArm64Test :data:iosSimulatorArm64Test :data:watchosSimulatorArm64Test :ui:linkDebugFrameworkIosSimulatorArm64 :ui:linkReleaseFrameworkIosArm64 --no-daemon --stacktrace
 
       - name: Upload iOS test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-test-results
-          path: "**/build/test-results/iosSimulatorArm64Test/**"
+          path: |
+            **/build/test-results/iosSimulatorArm64Test/**
+            **/build/test-results/watchosSimulatorArm64Test/**
           if-no-files-found: ignore
 
       # The project is generated (iosApp/project.yml); its pre-build script
@@ -181,6 +183,13 @@ jobs:
           xcodegen
           xcodebuild -project Tung.xcodeproj -scheme Tung -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+      # The Apple Watch app (iosApp/TungWatch) around data's TungWatchCore framework.
+      - name: Build the Apple Watch app for the simulator
+        working-directory: iosApp
+        run: |
+          xcodebuild -project Tung.xcodeproj -scheme TungWatch -sdk watchsimulator \
+            -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build
 
   web:
     name: Web app build and browser tests

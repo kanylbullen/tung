@@ -33,7 +33,7 @@ Adding an app language:
 
 Kotlin 2.2.21 (KSP 2.2.21-2.0.5, KSP2), Jetpack Compose (BOM 2026.05.01: Compose 1.11; lifecycle 2.9.2) and, for the shared screens in `ui/`, Compose Multiplatform 1.10.3 (the last line whose iOS klibs are compiled with Kotlin 2.2; on Android its artifacts are Jetpack Compose's and the BOM's 1.11 wins),
 Material 3, Room 2.8.5 via KSP, Navigation Compose 2.9 (JetBrains' multiplatform `navigation-compose` 2.9.2 in `ui/`, androidx's on Android), ViewModel + StateFlow, coroutines, Preferences
-DataStore 1.1.7 (small state outside Room). AGP 8.9.1,
+DataStore 1.2.0 (small state outside Room; 1.2 is the first with watchOS klibs). AGP 8.9.1,
 Gradle 8.11.1 (wrapper), build-tools 36.0.0 (pinned in the five Android
 modules: AGP's default is not compileSdk's). compileSdk 36; targetSdk 36 on
 the phone (Play's requirement since 2026-08-31) and 35 on the watch (Play's
@@ -68,7 +68,7 @@ Eight Gradle modules:
 | Module | Kind | Depends on | Holds |
 |---|---|---|---|
 | `core/` | Kotlin Multiplatform (JVM, JS, iOS klibs) | — | Domain rules, commands, sync and watch protocols |
-| `data/` | Kotlin Multiplatform (Android, iOS klibs) | `core` | Room, repositories, the CommandHandler, sync client, settings, rest timer, `TungContainer` |
+| `data/` | Kotlin Multiplatform (Android, iOS and watchOS klibs) | `core` | Room, repositories, the CommandHandler, sync client, settings, rest timer, `TungContainer` |
 | `data-fixtures/` | Android library (tests only) | `core`, `data` | The test doubles of data's seams: `FakeSyncServer`, `MemoryTokenStore`, `FakePushEnvironment`, `FakeHealthConnect` |
 | `ui/` | Kotlin Multiplatform, Compose Multiplatform (Android, iOS klibs) | `core`, `data` | The screens every client shares, moved from `app/` a piece at a time, each in its old package: the theme (`ui/theme/`) and the Archivo font; the Routines tab and the routine page with their ViewModels, the routine row, the name and delete dialogs, and the programs list and one program with theirs (`ui/routines/`); the input sheet with its ruler and `repsSpec` (`ui/workout/`); the Exercises tab and picker, the exercise page and the equipment sheet with their ViewModels and the muscle map (`ui/exercises/`); Home (`ui/home/`); the active workout with its ViewModel, the rest sheet, the voice controls and `SpeechInput` (`ui/workout/`, `voice/`), whose platform is a `WorkoutPlatform` and whose timer a `RestTimerStore` (data's commonMain, `RestTimerController` on Android), the Progress tab, an exercise's progress, the sheet in a workout and the charts (`ui/progress/`, `ui/common/charts/`), the workout summary with its ViewModel (`ui/summary/`), the Assistant screen and the import's preview, review and summary with their ViewModels, `PayloadSheet` and `ConfidenceTag` (`ui/ai/`, `ui/importing/`, `ui/common/`), Settings' list and its groups with their ViewModels except Health Connect (`ui/settings/`, push through data's `PushControl`, Google sign-in as a `GoogleSignInResult` the platform supplies, `aiFailureText` in `ui/ai/`), and the discard dialog; History and a finished workout's page with their ViewModels (`ui/history/`) and `defaultRoutineName` (`ui/routines/`); the buttons, `RoutineName`, `WorkoutRow`, `Stat`/`StatRow`, `WorkoutReport`, the labels (`durationText`, `localDate`, `shortLocalDate`, `localWeekday`, `localWeight`) and the platform seams `exerciseDisplayName`, `weekdayName`, `localVolume`, `dateText`, `decimalSeparator` and `nameOrder` (`ui/common/`), with `muscleGroupLabel` and `equipmentLabel`. Strings are Compose Resources (below, "Strings only in resources") |
 | `app/` | Android app (phone) | `core`, `data` | The phone's screens, the phone side of the Data Layer |
@@ -76,7 +76,7 @@ Eight Gradle modules:
 | `server/` | Ktor server | `core` | tung-server |
 | `web/` | Kotlin/JS app (browser) | `core` | The web app: the log in the browser, its sync, the PWA shell |
 
-Sections "Wear", "Server" and "Web" cover the last three.
+Sections "Wear", "Server" and "Web" cover the last three, and "Apple Watch" the watch app in `iosApp/`.
 
 ### `core/` — domain logic without Android or the JVM
 
@@ -179,7 +179,7 @@ and the settings in DataStore (`datastore-preferences-core`). **`src/androidMain
 holds what needs Android: `TungContainer`, the database builders,
 WorkManager's `SyncWorker`, `EncryptedTokenStore`, the rest timer's alarm and
 alerts, the ongoing notification, push, Health Connect, the Wear state and
-`ExerciseNames`. **`src/iosMain`** holds the iOS actuals (below) and the
+`ExerciseNames`. **`src/appleMain`** (shared by the iPhone and the Apple Watch; `iosMain` and `watchosMain` hold only the two calls that differ, see "Apple Watch") holds the iOS actuals (below) and the
 iPhone's own parts: `KeychainTokenStore` (the session token and the AI key,
 after first unlock, this device only; the Keychain outlives an uninstall, so
 `IosContainer` forgets both on a fresh install, one with no `tung.db` yet:
@@ -202,7 +202,7 @@ ui's `MainViewController` builds it and shows `TungNavRoot` over it and
 (`LocalCatalogueName`, read by iOS's `exerciseDisplayName`). Workouts it starts are
 `phone`'s, so no server change is needed. A Keychain call from a Kotlin test
 process on the simulator answers `errSecNotAvailable` (no app, no keychain),
-so the Keychain is checked in the app, not in `iosTest`. The
+so the Keychain is checked in the app, not in `appleTest`. The
 platform seams, each one file per platform: `TungDatabase.build`, an
 extension on the companion per platform (Room's Android open helper on the
 phone and the watch; `BundledSQLiteDriver` over a file path on iOS), and the
@@ -1640,6 +1640,49 @@ ends counted as round); its PNGs land in `wear/build/reports/round-screenshots/`
 companion code only in `app/.../wear/` plus the service in the manifest and
 the publisher on `TungApp`. The watch never reaches Room directly; everything
 goes through a command.
+
+## Apple Watch
+
+`iosApp/TungWatch/` is the Apple Watch app (watchOS 10+): SwiftUI screens over
+the static framework **TungWatchCore**, which the `data` module builds for
+`watchosArm64` (arm64_32, the watches before Series 9), `watchosDeviceArm64`
+and `watchosSimulatorArm64`, exporting `core`. Compose Multiplatform has no
+watchOS, so the screens are Swift; everything below them is the shared code.
+
+- **One object, `watch/TungWatch`** (data's `watchosMain`): the iPhone's
+  `IosContainer` with `startedBy = watch` (database, settings, Keychain,
+  sync, the rest timer's notification), and the Wear watch's standalone rules,
+  `WatchStateSource` and `LocalWatchCommands`, which live in data's
+  `commonMain` for that reason (each takes the exercise's name as a function
+  and the rest timer as a `RestTimerStore`). Swift calls `observe`,
+  `observeAccount`, the commands (`logSet`, `addSet`, `setWeight`, …) and
+  `link`; callbacks come on the main thread.
+- **What is Apple's in data** is split per platform: `appleMain` holds what
+  iPhone and watch share (formerly `iosMain`), `iosMain` and `watchosMain`
+  the two calls that differ (`platformVendorId`, `platformRestBuzz`: UIKit and
+  AudioToolbox on the iPhone, WatchKit on the watch). The database tests are
+  `appleTest`, so they run on both simulators.
+- **Local first, linked by a code.** The watch logs without an account; Settings
+  → "Link to your account" claims a code from the phone's Settings → Devices,
+  as a Wear watch does, at `TungWatch.DEFAULT_SERVER_URL` unless another server
+  is typed (core's `checkWatchServerInput`). It then syncs while the app is in
+  front. No WatchConnectivity companion mode, no `HKWorkoutSession` (the app is
+  not kept alive in a workout), no complication and no heart rate yet.
+- **Screens**: the start screen (Start workout, routines, Settings), the
+  workout as vertical pages per exercise (the current set's numbers, tap to
+  change them with the Digital Crown along the exercise's ruler; Log set or
+  Add set; last time) and a last page (Add exercise, Finish), and the rest's
+  countdown over it (Skip, +30 s; a tap on the wrist at its end, else the
+  "Rest over" notification). Strings: `Localizable.strings`, the keys
+  English, `sv.lproj` Swedish.
+- **Build** (a Mac): `xcodegen` in `iosApp/`, then `xcodebuild -scheme
+  TungWatch`; its pre-build script runs `:data:embedAndSignAppleFrameworkForXcode`.
+  In a debug build, the launch argument `-demo workout` (or `-demo rest`)
+  starts a demo routine, for the simulator and screenshots. CI builds it for
+  the simulator in the `ios` job and compiles data's watchOS klibs on Linux.
+- **Not shipped yet**: the watch app is not embedded in the iPhone app and has
+  no App Store Connect record; the bundle id is
+  `io.github.kanylbullen.tung.watchkitapp`. Tried only in the simulator.
 
 ## Ongoing workout and push
 

@@ -19,6 +19,9 @@ kotlin {
     // need a Mac.
     iosArm64()
     iosSimulatorArm64()
+    watchosArm64()
+    watchosSimulatorArm64()
+    watchosDeviceArm64()
 
     // The web app's target (web/): the browser's own JavaScript. Only the
     // library is built here (no executable), and its collation is jsMain's

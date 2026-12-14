@@ -1,8 +1,5 @@
 package io.github.kanylbullen.tung.wear
 
-import io.github.kanylbullen.tung.core.sync.ServerUrlCheck
-import io.github.kanylbullen.tung.core.sync.checkServerUrl
-
 /**
  * Where the watch's workout lives, chosen automatically.
  *
@@ -45,16 +42,6 @@ data class LinkCodeInput(val digits: String = "") {
         fun parse(text: String): String? =
             text.filterNot { it == ' ' || it == '-' }.takeIf { it.length == LINK_CODE_LENGTH && it.all { c -> c in '0'..'9' } }
     }
-}
-
-/**
- * A server typed on the watch. Typing is slow there, so a bare host means
- * https: `tung.example.org` is `https://tung.example.org`. Then the phone's
- * rule, [checkServerUrl] (http only to local addresses).
- */
-fun checkWatchServerInput(text: String): ServerUrlCheck {
-    val trimmed = text.trim()
-    return checkServerUrl(if (trimmed.isNotEmpty() && "://" !in trimmed) "https://$trimmed" else trimmed)
 }
 
 /**
