@@ -45,6 +45,7 @@
   var ua = navigator.userAgent || "";
   var apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   if (!apple) return;
+  document.documentElement.classList.add("is-apple");
   document.querySelectorAll("[data-android-only]").forEach(function (el) { el.hidden = true; });
 })();
 
