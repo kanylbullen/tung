@@ -9,26 +9,42 @@
   <meta name="description" content="Tung is a strength training log for one hand, between sets: weight and reps first, everything else later. Phone, watch and web; open source; your own server if you want one.">
   <title>Tung, a strength training log</title>
   <link rel="icon" href="/site/icon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://tung.xuper.fun/">
   <meta name="title-sv" content="Tung, en träningslogg">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Tung">
   <meta property="og:title" content="Tung, a strength training log">
   <meta property="og:description" content="Weight and reps first, everything else later. Phone, watch and web; open source; your own server if you want one.">
   <meta property="og:url" content="https://tung.xuper.fun/">
-  <meta property="og:image" content="https://tung.xuper.fun/site/og.png">
+  <meta property="og:image" content="https://tung.xuper.fun/site/og.png?v=@assets@">
+  <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="80 kg × 8 reps over a ruler, the way Tung shows a set.">
+  <meta property="og:image:alt" content="Tung: A training log for the set you are about to do — bench press set 80 kg × 8 reps over a weight ruler with New record · 1RM 101 kg and Log set.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://tung.xuper.fun/site/og.png">
+  <meta name="twitter:title" content="Tung, a strength training log">
+  <meta name="twitter:description" content="Weight and reps first, everything else later. Phone, watch and web; open source; your own server if you want one.">
+  <meta name="twitter:image" content="https://tung.xuper.fun/site/og.png?v=@assets@">
+  <meta name="twitter:image:alt" content="Tung: A training log for the set you are about to do — bench press set 80 kg × 8 reps over a weight ruler with New record · 1RM 101 kg and Log set.">
   <link rel="preload" href="/site/archivo_latin.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/site/theme.js?v=@assets@"></script>
   <link rel="stylesheet" href="/site/site.css?v=@assets@">
 </head>
-<body>
+<body class="home">
   <div class="page">
     <header class="top">
-      <a class="wordmark" href="/">Tung</a>
+      <a class="wordmark" href="/">
+        <svg class="mark" viewBox="24 24 60 60" width="22" height="22" aria-hidden="true">
+          <path fill="var(--accent)" fill-rule="evenodd" d="M54,28a26,26 0,1 1,0 52a26,26 0,1 1,0 -52zM54,48a6,6 0,1 0,0 12a6,6 0,1 0,0 -12z"/>
+          <circle cx="54" cy="54" r="6" fill="var(--background)"/>
+        </svg>
+        <span>Tung</span>
+      </a>
+      <nav class="top-nav" aria-label="Page sections" data-sv-aria="Sidsektioner">
+        <a href="#screens" data-sv="I appen">In the app</a>
+        <a href="#features" data-sv="Funktioner">Features</a>
+        <a href="#technical" data-sv="Egen server &amp; MCP">Self-host &amp; MCP</a>
+      </nav>
       <div class="top-right">
         <a class="top-link" href="/app/" data-sv="Öppna webbappen">Open the web app</a>
         <button class="theme-toggle" type="button" aria-label="Switch to the dark theme">
@@ -40,36 +56,119 @@
 
     <main>
       <section class="hero" aria-labelledby="headline">
-        <div class="set" aria-live="polite">
-          <span class="weight"><span id="weight">80</span><span class="unit">kg</span></span>
-          <span class="times" aria-hidden="true">×</span>
-          <span class="reps"><span>8</span><span class="unit" data-sv="reps">reps</span></span>
-        </div>
-        <p class="last" id="last" data-sv="Förra gången: 77,5 × 8">Last time: 77.5 × 8</p>
-        <div class="ruler" id="ruler-area">
-          <div class="strip" id="strip" aria-hidden="true"></div>
-          <div class="needle" aria-hidden="true"></div>
-          <input id="ruler" type="range" min="0" max="138" value="50" step="1"
-                 aria-label="Weight" data-sv-aria="Vikt">
-        </div>
-        <p class="ruler-hint" data-sv="Dra i linjalen. Så ställer du vikten i appen, med en hand.">Drag the ruler. That is how you set the weight in the app, with one hand.</p>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <h1 id="headline" data-sv="En träningslogg för setet du ska göra nu.">A training log for the set you are about to do.</h1>
+            <p class="hero-lede" data-sv="Tung visar vad du lyfte förra gången och fyller i nästa set åt dig. Justera en siffra med tummen, tryck Logga set och vila. Allt annat väntar till efter passet.">Tung shows what you lifted last time and fills in the next set for you. Adjust a number with one thumb, tap Log set and rest. Everything else waits until after the workout.</p>
+            <div class="actions">
+              <a class="button store-appstore" href="https://apps.apple.com/app/tung-strength-log/id6829834806">
+                <svg class="apple-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/>
+                </svg>
+                <span class="store-text">
+                  <span class="store-kicker" data-sv="Hämta i">Download on the</span>
+                  <span class="store-name">App Store</span>
+                </span>
+              </a>
+              <a class="play-badge" data-android-only href="https://play.google.com/store/apps/details?id=io.github.kanylbullen.tung">
+                <img data-lang="en" src="/site/badges/google-play-en.png" width="564" height="168" alt="Get it on Google Play">
+                <img data-lang="sv" src="/site/badges/google-play-sv.png" width="646" height="192" alt="Ladda ned på Google Play" hidden>
+              </a>
+              <a class="button primary web-cta" href="/app/">
+                <span data-sv="Öppna webbappen">Open the web app</span>
+              </a>
+            </div>
+            <p class="hero-meta">
+              <span data-sv="Gratis, inga annonser, fungerar offline — ">Free, no ads, works offline — </span><a href="https://github.com/kanylbullen/tung" data-sv="öppen källkod på GitHub">open source on GitHub</a>
+            </p>
+          </div>
 
-        <div class="lede">
-          <h1 id="headline" data-sv="En träningslogg för setet du ska göra nu.">A training log for the set you are about to do.</h1>
-          <p data-sv="Tung visar vad du lyfte förra gången och fyller i nästa set åt dig. Du rättar en siffra, trycker på Logga set och vilar. Allt annat väntar till efter passet.">Tung shows what you lifted last time and fills in the next set for you. You change a number, tap Log set and rest. Everything else waits until after the workout.</p>
-          <div class="actions">
-            <a class="button primary" href="/app/" data-sv="Öppna webbappen">Open the web app</a>
-            <a class="play-badge" data-android-only href="https://play.google.com/store/apps/details?id=io.github.kanylbullen.tung">
-              <img data-lang="en" src="/site/badges/google-play-en.png" width="564" height="168" alt="Get it on Google Play">
-              <img data-lang="sv" src="/site/badges/google-play-sv.png" width="646" height="192" alt="Ladda ned på Google Play" hidden>
-            </a>
-            <a class="button secondary" href="https://github.com/kanylbullen/tung" data-sv="Källkoden på GitHub">Source on GitHub</a>
+          <div class="hero-instrument">
+            <div class="instrument">
+              <div class="inst-head">
+                <div class="inst-title">
+                  <span class="inst-exercise" data-sv="Bänkpress">Bench press</span>
+                  <span class="inst-dot" aria-hidden="true">·</span>
+                  <span class="inst-set-num" data-sv="Set 3 av 3">Set 3 of 3</span>
+                </div>
+                <span class="inst-status is-record" id="inst-status" aria-live="polite" data-sv="Nytt rekord · 1RM 101 kg">New record · 1RM 101 kg</span>
+              </div>
+
+              <div class="set-fields" role="group" aria-label="Weight and reps" data-sv-aria="Vikt och reps">
+                <button class="field-btn active" id="field-weight" type="button" aria-pressed="true">
+                  <span class="field-num" id="weight">80</span><span class="unit">kg</span>
+                </button>
+                <span class="times" aria-hidden="true">×</span>
+                <button class="field-btn" id="field-reps" type="button" aria-pressed="false">
+                  <span class="field-num" id="reps">8</span><span class="unit" data-sv="reps">reps</span>
+                </button>
+              </div>
+
+              <div class="last-row">
+                <span class="last" data-sv="Förra gången: 77,5 × 8">Last time: 77.5 × 8</span>
+                <span class="delta" id="delta">+2.5 kg</span>
+              </div>
+
+              <div class="ruler-controls">
+                <div class="ruler" id="ruler-area">
+                  <div class="strip" id="strip" aria-hidden="true"></div>
+                  <div class="needle" aria-hidden="true"></div>
+                  <input id="ruler" type="range" min="0" max="72" value="24" step="1"
+                         aria-label="Weight" data-sv-aria="Vikt">
+                </div>
+                <div class="step-row">
+                  <button class="step-btn" id="step-down" type="button" aria-label="Decrease" data-sv-aria="Minska">
+                    <span class="step-sign" aria-hidden="true">−</span>
+                    <span class="step-val" id="step-down-label">2.5 kg</span>
+                  </button>
+                  <button class="step-btn" id="step-up" type="button" aria-label="Increase" data-sv-aria="Öka">
+                    <span class="step-sign" aria-hidden="true">+</span>
+                    <span class="step-val" id="step-up-label">2.5 kg</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="inst-actions">
+                <button class="button primary log-btn" id="log-set" type="button">
+                  <svg class="log-check" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" hidden>
+                    <path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                  </svg>
+                  <span id="log-label" data-sv="Logga set · 80 × 8">Log set · 80 × 8</span>
+                </button>
+                <button class="button secondary reset-btn" id="reset-set" type="button" hidden>
+                  <span data-sv="Nytt set">New set</span>
+                </button>
+              </div>
+            </div>
+            <p class="ruler-hint" data-sv="Dra i linjalen, byt till reps eller tryck Logga set — precis som i appen.">Drag the ruler, switch to reps or tap Log set — just like in the app.</p>
           </div>
         </div>
       </section>
 
-      <section class="screens" aria-labelledby="screens">
-        <h2 id="screens" data-sv="I appen">In the app</h2>
+      <section class="specs" aria-label="Key facts" data-sv-aria="Nyckelfakta">
+        <div class="spec">
+          <p class="spec-value" data-sv="Helt offline">100% offline</p>
+          <p class="spec-label" data-sv="Fungerar utan täckning och konto. Loggen stannar på din enhet.">Works without signal or an account. Your log stays on your device.</p>
+        </div>
+        <div class="spec">
+          <p class="spec-value" data-sv="680+ övningar">680+ exercises</p>
+          <p class="spec-label" data-sv="Filtrerade efter din utrustning, med muskelkarta och instruktioner.">Filtered by your equipment, each with a muscle map and instructions.</p>
+        </div>
+        <div class="spec">
+          <p class="spec-value" data-sv="Ingen spårning">Zero tracking</p>
+          <p class="spec-label" data-sv="Inga annonser, ingen analys, inga spårare. Exportera allt som JSON.">No ads, no analytics, no data brokers. Export everything as JSON.</p>
+        </div>
+        <div class="spec">
+          <p class="spec-value">AGPL-3.0</p>
+          <p class="spec-label" data-sv="Öppen källkod för appar och server. Övningskatalogen är öppen data (CC0).">Open source apps and server. The exercise catalogue is open data (CC0).</p>
+        </div>
+      </section>
+
+      <section class="screens" id="screens" aria-labelledby="screens-heading">
+        <div class="section-head">
+          <h2 id="screens-heading" data-sv="I appen">In the app</h2>
+          <p class="section-sub" data-sv="Planera, lyft, sammanfatta — lugna skärmar som håller sig ur vägen.">Plan, lift, review — calm screens that stay out of your way.</p>
+        </div>
         <div class="row">
           <figure>
             <img class="light" src="/site/screens/home-light.webp" width="411" height="891" loading="lazy"
@@ -78,7 +177,10 @@
             <img class="dark" src="/site/screens/home-dark.webp" width="411" height="891" loading="lazy"
                  alt="Home: this week's volume as a large number, three workouts and the days as bars, then Start workout and three routines, each with a small body of the muscles it trains."
                  data-sv-alt="Hem: veckans volym som ett stort tal, tre pass och dagarna som staplar, sedan Starta pass och tre rutiner, var och en med en liten kropp med musklerna den tränar.">
-            <figcaption data-sv="Hem: veckan hittills, och dina rutiner med musklerna de tränar.">Home: the week so far, and your routines with the muscles they train.</figcaption>
+            <figcaption>
+              <span class="fig-title"><span class="fig-num">01</span> <strong data-sv="Hem">Home</strong></span>
+              <span class="fig-desc" data-sv="Veckans volym hittills och dina rutiner med musklerna de tränar.">The week's volume so far, and your routines with the muscles they train.</span>
+            </figcaption>
           </figure>
           <figure>
             <img class="light" src="/site/screens/workout-light.webp" width="411" height="891" loading="lazy"
@@ -87,7 +189,10 @@
             <img class="dark" src="/site/screens/workout-dark.webp" width="411" height="891" loading="lazy"
                  alt="A Push day in progress: bench press with two sets of 82.5 kg × 8 logged and last time under every set, the rest timer counting down, and the Log set button at the bottom."
                  data-sv-alt="En Push day pågår: bänkpress med två set på 82,5 kg × 8 loggade och förra gången under varje set, vilotimern som räknar ner, och knappen Logga set längst ner.">
-            <figcaption data-sv="Logga set ligger alltid under tummen, med förra gången under varje set.">Log set is always under your thumb, with last time under every set.</figcaption>
+            <figcaption>
+              <span class="fig-title"><span class="fig-num">02</span> <strong data-sv="Pågående pass">Active workout</strong></span>
+              <span class="fig-desc" data-sv="Logga set ligger alltid under tummen, med förra gången under varje set.">Log set is always under your thumb, with last time under every set.</span>
+            </figcaption>
           </figure>
           <figure>
             <img class="light" src="/site/screens/summary-light.webp" width="411" height="891" loading="lazy"
@@ -96,69 +201,131 @@
             <img class="dark" src="/site/screens/summary-dark.webp" width="411" height="891" loading="lazy"
                  alt="The summary after the workout: a body map with the muscles worked shaded by how much, and each muscle's share as a bar."
                  data-sv-alt="Sammanfattningen efter passet: en kroppskarta där musklerna som tränats är skuggade efter hur mycket, och varje muskels andel som en stapel.">
-            <figcaption data-sv="Efter passet: vilka muskler det tog, och hur mycket.">After the workout: which muscles it worked, and how much.</figcaption>
+            <figcaption>
+              <span class="fig-title"><span class="fig-num">03</span> <strong data-sv="Efter passet">Workout summary</strong></span>
+              <span class="fig-desc" data-sv="Vilka muskler passet tog, hur mycket, och uppskattat 1RM.">Which muscles the workout trained, how much, and estimated 1RM.</span>
+            </figcaption>
           </figure>
         </div>
       </section>
 
-      <section class="what" aria-labelledby="what">
-        <h2 id="what" data-sv="Vad den gör">What it does</h2>
-        <dl>
-          <dt data-sv="Utan nät">Works offline</dt>
-          <dd data-sv="Loggen finns på din enhet. Gymmets källare utan täckning är inget problem, och ett konto behövs inte.">Your log lives on your device. A basement gym with no signal is fine, and you need no account.</dd>
-
-          <dt data-sv="Förra gången, direkt">Last time, right there</dt>
-          <dd data-sv="Varje set fylls i från förra passet, position för position. Rekord och uppskattad 1RM räknas fram medan du tränar.">Every set is filled in from your last session, set by set. Records and estimated 1RM are worked out while you train.</dd>
-
-          <dt data-sv="Telefon, klocka och webb">Phone, watch and web</dt>
-          <dd data-sv="Appar för telefon och klocka, och en webbapp som går att installera. De synkar via din server.">Apps for phone and watch, and a web app you can install. They sync through your server.</dd>
-
-          <dt data-sv="Din egen server">Your own server</dt>
-          <dd data-sv="Synk är valfri. Använd den här servern, eller kör din egen med en Docker-image och Postgres.">Sync is optional. Use this server, or run your own with one Docker image and Postgres.</dd>
-
-          <dt data-sv="Fråga din assistent">Ask your assistant</dt>
-          <dd data-sv="Servern talar MCP, så Claude och andra assistenter kan logga set, läsa din historik och föreslå nästa pass, med din tillåtelse.">The server speaks MCP, so Claude and other assistants can log sets, read your history and suggest your next workout, with your permission.</dd>
-
-          <dt data-sv="Öppen källkod">Open source</dt>
-          <dd data-sv="Appen och servern är AGPL-3.0. Övningskatalogen är öppen data under CC0.">The app and the server are AGPL-3.0. The exercise catalogue is open data under CC0.</dd>
-        </dl>
-      </section>
-
-      <section class="platforms" data-android-only aria-labelledby="platforms">
-        <h2 id="platforms" data-sv="Var den finns">Where it runs</h2>
-        <ul>
-          <li><span class="name">Android</span><span class="state"><a href="https://play.google.com/store/apps/details?id=io.github.kanylbullen.tung" data-sv="På Google Play">On Google Play</a></span></li>
-          <li><span class="name">Wear OS</span><span class="state"><a href="https://play.google.com/store/apps/details?id=io.github.kanylbullen.tung" data-sv="På Google Play, med Android-appen">On Google Play, with the Android app</a></span></li>
-          <li><span class="name" data-sv="Webb">Web</span><span class="state"><a href="/app/" data-sv="Öppen nu">Open now</a></span></li>
-          <li><span class="name">iPhone</span><span class="state" data-sv="På gång.">In the works.</span></li>
-        </ul>
-      </section>
-
-      <section class="beta" aria-labelledby="beta">
-        <h2 id="beta">Beta</h2>
-        <p data-sv="Tung är i beta. Apparna och servern kan ha fel och störningar. Den här servern är gratis och drivs på bästa förmåga, utan garantier under testperioden om att den finns kvar eller fungerar. Din träning finns alltid kvar på din enhet också.">Tung is in beta. The apps and the server can have bugs and outages. This server is free and run on a best-effort basis, with no guarantee during the test period that it stays available or keeps working. Your training always stays on your device as well.</p>
-      </section>
-
-      <section class="assistant" aria-labelledby="assistant">
-        <h2 id="assistant" data-sv="Koppla din assistent">Connect your assistant</h2>
-        <p data-sv="I Claude Code lägger du till servern med en rad och loggar in när den frågar:">In Claude Code you add the server with one line, then sign in when it asks:</p>
-        <div class="copyable">
-          <pre><code id="mcp-line">claude mcp add --transport http tung https://tung.xuper.fun/mcp</code></pre>
-          <button class="copy" type="button" data-copy="mcp-line" data-sv="Kopiera">Copy</button>
+      <section class="features" id="features" aria-labelledby="features-heading">
+        <div class="section-head">
+          <h2 id="features-heading" data-sv="Gjord för mellan seten">Built for between sets</h2>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-item">
+            <h3 data-sv="Förra gången, direkt">Last time, right there</h3>
+            <p data-sv="Varje set fylls i från ditt förra pass, set för set. Rekord och uppskattad 1RM räknas ut i realtid medan du tränar.">Every set is pre-filled from your previous session, set by set. Estimated 1RM and personal records are worked out live while you train.</p>
+          </div>
+          <div class="feature-item">
+            <h3 data-sv="En tumme, trötta ögon">One thumb, tired eyes</h3>
+            <p data-sv="Stora tabulära siffror i dämpat gym-ljus, en linjal med halvkilosteg för hantlar, och en vilotimer som säger till även med skärmen släckt.">Large tabular numbers readable in dim gym light, a tactile weight ruler with half-kilo steps for dumbbells, and a rest timer that alerts with the screen off.</p>
+          </div>
+          <div class="feature-item">
+            <h3 data-sv="Rutiner, program och utrustning">Routines, programs and equipment</h3>
+            <p data-sv="Fasta veckodagar eller rullande splittar med Dagens pass på hemskärmen. Bläddra bland 680+ övningar filtrerade på utrustningen du har.">Fixed weekdays or rotating splits with Today on Home. Browse 680+ exercises filtered to the equipment you actually have.</p>
+          </div>
+          <div class="feature-item">
+            <h3 data-sv="Progress och muskelkarta">Progress and muscle map</h3>
+            <p data-sv="Följ uppskattad 1RM, passvolym, veckovolym och sviter. Se exakt vilka muskler varje rutin och avslutat pass tränar.">Track estimated 1RM, session volume, weekly volume and streaks. See which muscles every routine and finished workout trains.</p>
+          </div>
+          <div class="feature-item">
+            <h3 data-sv="Offline först, synk när du vill">Offline first, sync when you want</h3>
+            <p data-sv="Kör helt utan konto, eller synka mellan telefon, klocka och webb via en server. Importera din träningshistorik från Jefit.">Use it with no account at all, or sync across phone, watch and web through a server. Import existing workout history from Jefit.</p>
+          </div>
+          <div class="feature-item">
+            <h3 data-sv="Din egen AI, på dina villkor">Your own AI, on your terms</h3>
+            <p data-sv="Använd din egen API-nyckel (OpenAI, Anthropic eller lokal Ollama) direkt från enheten, eller koppla en assistent via MCP med OAuth 2.1.">Bring your own API key (OpenAI, Anthropic or local Ollama) straight from your device, or connect an assistant over MCP with OAuth 2.1.</p>
+          </div>
         </div>
       </section>
 
-      <section class="own" aria-labelledby="own">
-        <h2 id="own" data-sv="Kör din egen">Run your own</h2>
-        <p data-sv="Klona repot, fyll i POSTGRES_PASSWORD och TUNG_PUBLIC_URL i .env och starta:">Clone the repository, fill in POSTGRES_PASSWORD and TUNG_PUBLIC_URL in .env, and start it:</p>
-        <div class="copyable">
-          <pre><code id="own-lines">git clone https://github.com/kanylbullen/tung.git
+      <section class="platforms" id="platforms" aria-labelledby="platforms-heading">
+        <div class="section-head">
+          <h2 id="platforms-heading" data-sv="Var den finns">Where it runs</h2>
+          <p class="section-sub" data-sv="En logg, samma kommandon — synkad när du väljer det.">One log, the same commands — synced whenever you choose.</p>
+        </div>
+        <div class="platform-grid">
+          <article class="platform-card">
+            <div class="platform-top">
+              <h3>iPhone</h3>
+              <span class="platform-state" data-sv="På App Store">On the App Store</span>
+            </div>
+            <p data-sv="Inbyggd iOS 17.2+-app med offline-lagring, Logga in med Apple och bakgrundssynk.">Native iOS 17.2+ app with offline storage, Sign in with Apple and background sync.</p>
+            <a class="platform-link" href="https://apps.apple.com/app/tung-strength-log/id6829834806" data-sv="Hämta i App Store →">Download on App Store →</a>
+          </article>
+
+          <article class="platform-card" data-android-only>
+            <div class="platform-top">
+              <h3>Android</h3>
+              <span class="platform-state" data-sv="På Google Play">On Google Play</span>
+            </div>
+            <p data-sv="Offline-app med röstloggning, pågående pass-notis och valfri Health Connect.">Offline-first app with voice logging, ongoing workout notifications and optional Health Connect.</p>
+            <a class="platform-link" href="https://play.google.com/store/apps/details?id=io.github.kanylbullen.tung" data-sv="Hämta på Google Play →">Get on Google Play →</a>
+          </article>
+
+          <article class="platform-card" data-android-only>
+            <div class="platform-top">
+              <h3>Wear OS</h3>
+              <span class="platform-state" data-sv="Med Android-appen">With Android app</span>
+            </div>
+            <p data-sv="Logga set från handleden via Wi-Fi så telefonen kan stanna i skåpet.">Log sets from your wrist over Wi-Fi so your phone can stay in the locker.</p>
+            <a class="platform-link" href="https://play.google.com/store/apps/details?id=io.github.kanylbullen.tung" data-sv="Hämta på Google Play →">Get on Google Play →</a>
+          </article>
+
+          <article class="platform-card">
+            <div class="platform-top">
+              <h3 data-sv="Webb">Web</h3>
+              <span class="platform-state" data-sv="Öppen nu">Open now</span>
+            </div>
+            <p data-sv="Installerbar webbapp som lagrar loggen i webbläsaren och synkar med din server.">Installable PWA that keeps your log in the browser and syncs with your server.</p>
+            <a class="platform-link" href="/app/" data-sv="Öppna webbappen →">Open the web app →</a>
+          </article>
+        </div>
+      </section>
+
+      <section class="technical" id="technical" aria-labelledby="technical-heading">
+        <div class="section-head">
+          <h2 id="technical-heading" data-sv="Koppla din assistent, eller kör din egen server">Connect an assistant, or run your own</h2>
+        </div>
+        <div class="tech-grid">
+          <div class="tech-card" id="assistant">
+            <h3 data-sv="Koppla din assistent">Connect your assistant</h3>
+            <p data-sv="Lägg till tung-server i Claude Code på en rad och logga in med OAuth 2.1 när den frågar:">Add tung-server to Claude Code in one line, then sign in with OAuth 2.1 when it asks:</p>
+            <div class="code-box">
+              <div class="code-bar">
+                <span class="code-label">MCP</span>
+                <button class="copy" type="button" data-copy="mcp-line" data-sv="Kopiera">Copy</button>
+              </div>
+              <pre><code id="mcp-line">claude mcp add --transport http tung https://tung.xuper.fun/mcp</code></pre>
+            </div>
+            <p class="tech-link"><a href="/docs" data-sv="Utforska REST-API:t och OpenAPI (/docs)">Browse the REST API &amp; OpenAPI (/docs)</a></p>
+          </div>
+
+          <div class="tech-card" id="own">
+            <h3 data-sv="Kör din egen">Run your own</h3>
+            <p data-sv="Klona repot, fyll i POSTGRES_PASSWORD och TUNG_PUBLIC_URL i .env och starta — Compose hämtar en färdig multi-arch-image från GHCR:">Clone the repository, set POSTGRES_PASSWORD and TUNG_PUBLIC_URL in .env, and start — Compose pulls a prebuilt multi-arch image from GHCR:</p>
+            <div class="code-box">
+              <div class="code-bar">
+                <span class="code-label">Docker Compose</span>
+                <button class="copy" type="button" data-copy="own-lines" data-sv="Kopiera">Copy</button>
+              </div>
+              <pre><code id="own-lines">git clone https://github.com/kanylbullen/tung.git
 cd tung/deploy
 cp .env.example .env
 docker compose up -d</code></pre>
-          <button class="copy" type="button" data-copy="own-lines" data-sv="Kopiera">Copy</button>
+            </div>
+            <p class="tech-link"><a href="https://github.com/kanylbullen/tung/blob/main/deploy/README.md" data-sv="Backup, uppgraderingar och omvänd proxy">Backups, upgrades and a reverse proxy</a></p>
+          </div>
         </div>
-        <p><a href="https://github.com/kanylbullen/tung/blob/main/deploy/README.md" data-sv="Backup, uppgraderingar och en omvänd proxy">Backups, upgrades and a reverse proxy</a></p>
+      </section>
+
+      <section class="beta" aria-labelledby="beta-heading">
+        <div class="beta-bar">
+          <h2 id="beta-heading" data-sv="Tidig version">Early release</h2>
+          <p data-sv="Tung utvecklas aktivt och apparna eller servern kan ha buggar och störningar. Den här servern är gratis och drivs på bästa förmåga utan garantier om tillgänglighet. Din träning finns alltid kvar lokalt på din enhet också.">Tung is under active development and the apps or server can have bugs and outages. This server is free and run on a best-effort basis, with no guarantee that it stays available. Your training always stays locally on your device as well.</p>
+        </div>
       </section>
     </main>
 

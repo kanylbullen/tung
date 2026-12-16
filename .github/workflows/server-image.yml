@@ -1,0 +1,166 @@
+name: Server image
+
+# Publishes tung-server (with the web app it serves) as a multi-arch image on
+# GitHub's container registry, so a self-hoster can `docker compose pull`
+# instead of building from source:
+#
+#   ghcr.io/kanylbullen/tung-server:latest     the newest main
+#   ghcr.io/kanylbullen/tung-server:sha-<7>    one commit of main
+#   ghcr.io/kanylbullen/tung-server:1.2.3, :1.2  a tag v1.2.3
+#
+# Each architecture is built natively on its own runner (arm64 under QEMU
+# would compile Kotlin and webpack for well over an hour), pushed by digest,
+# and the last job joins the digests into one manifest list per tag.
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    paths-ignore:
+      - "app/**"
+      - "wear/**"
+      - "iosApp/**"
+      - "ui/**"
+      - "data/**"
+      - "data-fixtures/**"
+      - "**/*.md"
+      - "deploy/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two pushes to main in a row: the newer one wins, and `latest` never goes
+# back to an older commit.
+concurrency:
+  group: server-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      # A registry name is lower case; an owner on GitHub need not be.
+      - name: Image name and platform as a file name
+        run: |
+          echo "IMAGE=ghcr.io/${OWNER,,}/tung-server" >> "$GITHUB_ENV"
+          echo "PAIR=${PLATFORM//\//-}" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+          PLATFORM: ${{ matrix.platform }}
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Pushed by digest only; the tags are set on the joined manifest below.
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: server/Dockerfile
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=server-image-${{ env.PAIR }}
+          cache-to: type=gha,mode=max,scope=server-image-${{ env.PAIR }}
+
+      - name: Keep the digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ env.PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Tag the image
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${OWNER,,}/tung-server" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # latest only from main, never from a branch dispatched by hand.
+      # Annotations on the manifest list are what the package page reads
+      # (description, source, licence) for a multi-arch image.
+      - uses: docker/metadata-action@v5
+        id: meta
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=sha-,enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=ref,event=branch,prefix=branch-,enable=${{ github.ref != 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
+
+      - name: Join the platforms under each tag
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # Both platforms, and at least one tag, or nothing is published.
+          [ "$(ls | wc -l)" -eq 2 ] || { echo "::error::expected 2 digests, found: $(ls)"; exit 1; }
+          jq -e '(.tags | length) > 0 and (.annotations | type) == "array"' <<< "$DOCKER_METADATA_OUTPUT_JSON" > /dev/null \
+            || { echo "::error::no tags for $GITHUB_REF"; exit 1; }
+          args=()
+          while IFS= read -r tag; do args+=(-t "$tag"); done < <(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          while IFS= read -r a; do args+=(--annotation "$a"); done < <(jq -r '.annotations[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          for d in *; do args+=("$IMAGE@sha256:$d"); done
+          docker buildx imagetools create "${args[@]}"
+
+      - name: Show the result
+        run: docker buildx imagetools inspect "$IMAGE:$VERSION"
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}

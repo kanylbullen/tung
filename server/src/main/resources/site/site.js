@@ -38,13 +38,15 @@
   document.querySelectorAll("[data-sv-alt]").forEach(function (el) { el.setAttribute("alt", el.getAttribute("data-sv-alt")); });
 })();
 
-// App Store review (guideline 2.3.10): a visitor on an Apple device is not
-// shown another platform's store badge or the list of platforms. Everyone else
-// sees them. An iPad asks for the desktop site, so it is told by its touch points.
+// App Store review (guideline 2.3.10): an Apple visitor gets is-apple
+// (promoting the App Store button) and has [data-android-only] elements hidden
+// (the Google Play badge and the Android and Wear OS cards), leaving iPhone
+// and Web visible. An iPad asks for the desktop site, so it is told by its touch points.
 (function () {
   var ua = navigator.userAgent || "";
   var apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   if (!apple) return;
+  document.documentElement.classList.add("is-apple");
   document.querySelectorAll("[data-android-only]").forEach(function (el) { el.hidden = true; });
 })();
 

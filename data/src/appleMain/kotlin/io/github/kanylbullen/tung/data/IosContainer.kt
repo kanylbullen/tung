@@ -2,7 +2,6 @@
 
 package io.github.kanylbullen.tung.data
 
-import platform.UIKit.UIDevice
 import io.github.kanylbullen.tung.ai.AiClient
 import io.github.kanylbullen.tung.ai.AiService
 import io.github.kanylbullen.tung.ai.AiSettings
@@ -46,9 +45,10 @@ import kotlin.time.Clock
  * in the same layer: the database and the settings in the app's Application
  * Support directory, the session token and the assistant's key in the
  * Keychain, the rest timer over local notifications, sync while the app runs.
- * Workouts it starts are `phone`'s: an iPhone is a phone, and a server that
- * does not know a new `started_by` value refuses the sync. No health store
- * yet.
+ * Workouts it starts are `phone`'s on the iPhone (an iPhone is a phone) and
+ * `watch`'s on the Apple Watch, which builds the same container
+ * (`watch/TungWatch`); a server that does not know a new `started_by` value
+ * refuses the sync, so these two are all. No health store yet.
  *
  * What lives in the app bundle comes in as functions, so this module never
  * reaches into `ui`: [readCatalogue] reads a catalogue file by its path under
@@ -60,6 +60,8 @@ class IosContainer(
     private val readCatalogue: suspend (path: String) -> String,
     private val restOverTitle: suspend () -> String,
     private val restOverText: suspend () -> String,
+    /** Who a workout this device starts is from: `phone` on the iPhone, `watch` on the Apple Watch. */
+    private val startedBy: String? = StartedBy.PHONE,
 ) : TungServices {
 
     /** For work that outlives a screen (sync); never cancelled, like the process. */
@@ -68,6 +70,9 @@ class IosContainer(
     private val directory: String by lazy { iosAppDirectory() }
     private val database: TungDatabase by lazy { TungDatabase.build("$directory/tung.db") }
     private val settings by lazy { iosSettingsDataStore(directory) }
+
+    /** Emits whenever the settings may have changed, among them the stored rest timer (the watch's state follows it). */
+    val settingsChanges: kotlinx.coroutines.flow.Flow<Any?> get() = settings.data
 
     override fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
     override fun today(): LocalDate = Clock.System.todayIn(zone())
@@ -134,7 +139,7 @@ class IosContainer(
             resolver = exerciseResolver,
             onWorkoutFinished = { syncAccount.requestSync() },
             onChanged = { syncAccount.changed() },
-            startedBy = StartedBy.PHONE,
+            startedBy = startedBy,
         )
     }
 
@@ -154,7 +159,7 @@ class IosContainer(
     private val tokenStore by lazy { KeychainTokenStore(KEYCHAIN_SERVICE, SYNC_TOKEN) }
     private val syncSettings: SyncSettings by lazy {
         // identifierForVendor is not carried to another iPhone by a backup, so a restored device id is noticed (issue #156).
-        val vendorId: String? by lazy { UIDevice.currentDevice.identifierForVendor?.UUIDString }
+        val vendorId: String? by lazy { platformVendorId() }
         SyncSettings(settings, installFingerprint = { vendorId }, deviceKeys = IOS_PUSH_DEVICE_KEYS)
     }
     private val syncStore: SyncStore by lazy { SyncStore(database) }

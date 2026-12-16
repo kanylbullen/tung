@@ -128,14 +128,15 @@ fun Route.siteRoutes(config: ServerConfig, accounts: Accounts? = null) {
 }
 
 /**
- * A short hash of the stylesheet and script every page links, put into their
- * URLs (`site.css?v=…`): a CDN in front of the server (the instance's
- * Cloudflare keeps static files for hours) then never pairs a new page with
- * an old stylesheet, since a change to either file changes the URLs.
+ * A short hash of the stylesheet, scripts and share image every page links,
+ * put into their URLs (`site.css?v=…`, `og.png?v=…`): a CDN in front of the
+ * server (the instance's Cloudflare keeps static files for hours) then never
+ * pairs a new page with an old stylesheet or share card, since a change to
+ * any of them changes the URLs.
  */
 private val assetVersion: String by lazy {
     val digest = MessageDigest.getInstance("SHA-256")
-    listOf("site.css", "site.js", "theme.js", "home.js").forEach { name ->
+    listOf("site.css", "site.js", "theme.js", "home.js", "og.png").forEach { name ->
         SiteRoutes::class.java.getResourceAsStream("/site/$name")?.use { digest.update(it.readBytes()) }
     }
     digest.digest().joinToString("") { "%02x".format(it) }.take(12)

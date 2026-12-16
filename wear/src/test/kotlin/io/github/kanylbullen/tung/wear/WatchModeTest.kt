@@ -1,6 +1,7 @@
 package io.github.kanylbullen.tung.wear
 
 import io.github.kanylbullen.tung.core.sync.ServerUrlCheck
+import io.github.kanylbullen.tung.core.sync.checkWatchServerInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

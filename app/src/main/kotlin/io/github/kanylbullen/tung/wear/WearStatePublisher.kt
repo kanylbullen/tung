@@ -4,6 +4,7 @@ import io.github.kanylbullen.tung.core.WeightUnit
 import android.content.Context
 import android.util.Log
 import io.github.kanylbullen.tung.core.wear.WatchProtocol
+import io.github.kanylbullen.tung.ui.common.displayName
 import io.github.kanylbullen.tung.core.wear.WatchWorkoutState
 import io.github.kanylbullen.tung.data.ExerciseRepository
 import io.github.kanylbullen.tung.data.RoutineRepository
@@ -56,7 +57,7 @@ class WearStatePublisher(
     exercises: ExerciseRepository? = null,
     weightUnit: Flow<WeightUnit> = flowOf(WeightUnit.KG),
 ) {
-    private val source = WatchStateSource(context, workouts, routines, restTimer, restChanges, WearSelectionHolder(), serverUrl, clock, exercises, weightUnit)
+    private val source = WatchStateSource({ it.displayName(context) }, workouts, routines, restTimer, restChanges, WearSelectionHolder(), serverUrl, clock, exercises, weightUnit)
 
     /** The watch's current-set selection, set by [WearCommandHandler]. */
     val selection: WearSelectionHolder get() = source.selection

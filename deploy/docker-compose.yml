@@ -1,6 +1,7 @@
 # tung-server with Postgres. From this directory:
 #   cp .env.example .env    # then set POSTGRES_PASSWORD and TUNG_PUBLIC_URL
-#   docker compose up -d --build
+#   docker compose up -d    # pulls ghcr.io/kanylbullen/tung-server
+# Add --build to build the image from this checkout instead.
 # See README.md for backups and upgrades.
 
 name: tung
@@ -10,7 +11,11 @@ services:
     build:
       context: ..
       dockerfile: server/Dockerfile
-    image: tung-server:local
+    # The published image (amd64 and arm64); TUNG_VERSION pins a release
+    # tag such as 1.2.3 or a commit's sha-<7>. `--build` makes it from source.
+    image: ghcr.io/kanylbullen/tung-server:${TUNG_VERSION:-latest}
+    # Pull when missing; with a build section Compose would otherwise build.
+    pull_policy: missing
     restart: unless-stopped
     depends_on:
       postgres:

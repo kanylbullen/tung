@@ -6,11 +6,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.kanylbullen.tung.core.sync.ServerUrlCheck
 import io.github.kanylbullen.tung.core.sync.SyncFailure
+import io.github.kanylbullen.tung.core.sync.SyncResult
+import io.github.kanylbullen.tung.core.sync.checkWatchServerInput
 import io.github.kanylbullen.tung.data.TungHost
 import io.github.kanylbullen.tung.sync.AccountState
 import io.github.kanylbullen.tung.sync.LinkClaimResult
 import io.github.kanylbullen.tung.sync.LinkFailure
-import io.github.kanylbullen.tung.core.sync.SyncResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://tung.xuper.fun/"><b>Website</b></a> ·
+  <a href="https://apps.apple.com/app/tung-strength-log/id6829834806"><b>App Store</b></a> ·
   <a href="https://tung.xuper.fun/app/"><b>Web app</b></a> ·
   <a href="https://tung.xuper.fun/docs"><b>API docs</b></a> ·
   <a href="deploy/README.md"><b>Self-host</b></a>
@@ -16,6 +17,7 @@
 <p align="center">
   <a href="https://github.com/kanylbullen/tung/actions/workflows/ci.yml"><img src="https://github.com/kanylbullen/tung/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-1A1D21" alt="Licence: AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/iOS-17.2%2B-1A1D21" alt="iOS 17.2+">
   <img src="https://img.shields.io/badge/Android-8.0%2B-1A1D21" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Wear%20OS-3%2B-1A1D21" alt="Wear OS 3+">
 </p>
@@ -112,18 +114,17 @@ instance at [tung.xuper.fun](https://tung.xuper.fun/) and your own.
   a local model) can log a set, answer "what did I bench last time", or save
   a program it wrote from your history.
 - **Self-hosting** with one Docker image and Postgres: `docker compose up` in
-  [`deploy/`](deploy/README.md).
+  [`deploy/`](deploy/README.md) runs `ghcr.io/kanylbullen/tung-server`
+  (amd64 and arm64).
 
 ## Try it
 
+- **On iPhone:** [Tung on the App Store](https://apps.apple.com/app/tung-strength-log/id6829834806).
 - **On the web:** [tung.xuper.fun/app](https://tung.xuper.fun/app/), with
   an account on the server.
 - **On Android and Wear OS:** [Tung on Google Play](https://play.google.com/store/apps/details?id=io.github.kanylbullen.tung).
   The watch app installs from the same listing.
 - **From source:** see [Building](#building).
-
-An iPhone app is in progress: `core` and `data` are Kotlin Multiplatform,
-and the screens move to Compose Multiplatform next.
 
 ## Repository
 

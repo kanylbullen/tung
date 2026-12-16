@@ -20,6 +20,7 @@ import io.github.kanylbullen.tung.data.WorkoutRepository
 import io.github.kanylbullen.tung.data.lastInputOf
 import io.github.kanylbullen.tung.ui.common.displayName
 import io.github.kanylbullen.tung.wear.lastTouchedByTime
+import io.github.kanylbullen.tung.wear.routineTargets
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -138,15 +139,6 @@ fun ongoingWorkouts(
 }
 
 /** A routine's target sets per exercise id, read live; empty outside a routine (also the watch state's `targetSets`). */
-internal fun routineTargets(routines: RoutineRepository, routineId: String?): Flow<Map<String, Int>> =
-    if (routineId == null) {
-        flowOf(emptyMap())
-    } else {
-        routines.observeRoutineExercises(routineId).map { rows ->
-            rows.groupBy { it.routineExercise.exerciseId }.mapValues { (_, same) -> same.maxOf { it.routineExercise.targetSets } }
-        }
-    }
-
 /** One [OngoingWorkout] from rows; [name] gives an exercise's displayed name. */
 internal fun ongoingWorkout(
     workout: Workout,

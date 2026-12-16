@@ -4,8 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import io.github.kanylbullen.tung.core.RestTimer
 import kotlinx.coroutines.flow.Flow
-import platform.AudioToolbox.AudioServicesPlaySystemSound
-import platform.AudioToolbox.kSystemSoundID_Vibrate
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
 import platform.UserNotifications.UNMutableNotificationContent
@@ -60,7 +58,7 @@ class IosRestTimer(
 
     /** The rest is over while the workout is on screen: a vibration, as the phone's alert gives. */
     override fun restOver(workoutId: String, endsAtMillis: Long) {
-        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+        io.github.kanylbullen.tung.data.platformRestBuzz()
     }
 
     private companion object {
