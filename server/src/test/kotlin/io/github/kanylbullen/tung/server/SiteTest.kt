@@ -6,7 +6,10 @@ import io.github.kanylbullen.tung.core.WEIGHT_RULER
 import io.github.kanylbullen.tung.core.progress.E1RM_MAX_REPS
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,6 +34,23 @@ class SiteTest {
         }
         assertEquals(1, versions.toSet().size, "one version for every page")
         assertEquals(HttpStatusCode.OK, client.get("/site/site.css?v=${versions.first()}").status)
+    }
+
+    @Test
+    fun theShareImageIsVersionedAndSizedForSocialCards() = tungTest {
+        val image = SiteTest::class.java.getResourceAsStream("/site/og.png")!!.use(ImageIO::read)
+        assertEquals(1200, image.width)
+        assertEquals(630, image.height)
+
+        val html = client.get("/").bodyAsText()
+        val version = Regex("""/site/site\.css\?v=([0-9a-f]{12})""").find(html)!!.groupValues[1]
+        val expectedUrl = "https://tung.xuper.fun/site/og.png?v=$version"
+        assertTrue("""property="og:image" content="$expectedUrl"""" in html)
+        assertTrue("""name="twitter:image" content="$expectedUrl"""" in html)
+
+        val served = client.get("/site/og.png?v=$version")
+        assertEquals(HttpStatusCode.OK, served.status)
+        assertEquals(ContentType.Image.PNG, served.contentType()?.withoutParameters())
     }
 
     @Test
