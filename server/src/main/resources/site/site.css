@@ -178,11 +178,15 @@ header.top {
 .button.secondary { border-color: var(--border); background: var(--raised); color: var(--text); }
 .button.secondary:hover { border-color: var(--border-strong); }
 
-.button.store-appstore { border-color: var(--border); background: var(--raised); color: var(--text); padding: 0 18px; }
+.button.store-appstore { border-color: var(--border); background: var(--raised); color: var(--text); padding: 0 16px; min-width: 161px; }
 .button.store-appstore:hover { border-color: var(--border-strong); }
-.button.store-appstore .apple-mark { flex-shrink: 0; margin-top: -2px; }
+.button.store-appstore .apple-mark { flex-shrink: 0; margin-top: -1px; }
+.store-text { display: flex; flex-direction: column; align-items: flex-start; text-align: left; line-height: 1.1; gap: 1px; }
+.store-kicker { font-size: 10.5px; font-weight: 500; color: var(--muted); letter-spacing: 0.01em; }
+.store-name { font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; }
 
 :root.is-apple .button.store-appstore { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+:root.is-apple .button.store-appstore .store-kicker { color: var(--on-accent); }
 :root.is-apple .button.store-appstore:hover { filter: brightness(1.06); }
 :root.is-apple .button.web-cta { background: var(--raised); border-color: var(--border); color: var(--text); }
 :root.is-apple .button.web-cta:hover { border-color: var(--border-strong); filter: none; }
@@ -229,6 +233,7 @@ header.top {
 }
 
 .actions .button {
+  height: 48px;
   min-height: 48px;
   padding: 0 16px;
   font-size: 15px;
@@ -760,9 +765,25 @@ footer .lang { margin-left: auto; }
   .beta-bar { flex-direction: column; gap: 6px; }
 }
 
+@media (max-width: 560px) {
+  .actions { display: inline-grid; grid-template-columns: auto auto; align-items: center; gap: 10px; max-width: 100%; }
+  .actions .store-appstore { width: 100%; }
+  .actions .web-cta { grid-column: 1 / -1; width: 100%; }
+  :root.is-apple .actions { display: flex; flex-wrap: wrap; width: 100%; }
+  :root.is-apple .actions .store-appstore,
+  :root.is-apple .actions .web-cta { min-width: 0; flex: 1 1 150px; width: auto; }
+}
+
 @media (max-width: 480px) {
   .top-link { font-size: 15px; }
   .specs { grid-template-columns: 1fr; }
   .spec { padding: 16px 0; border-right: 0; }
   .spec:not(:first-child) { padding-left: 0; border-top: 1px solid var(--border); }
+}
+
+@media (max-width: 380px) {
+  .actions { gap: 8px; }
+  .play-badge img { height: 44px; }
+  .actions .button { height: 44px; min-height: 44px; }
+  .actions .store-appstore { min-width: 148px; padding: 0 12px; }
 }
