@@ -26,7 +26,7 @@
     });
   });
 
-  // --- Interactive set logger (matches core/Ruler.kt, Sessions.kt, Records.kt and RestTimer.kt; verified by SiteTest) ---
+  // --- Interactive set logger (barbell plate weight scale + core tap-jump, reps, records and rest timer; verified by SiteTest) ---
   var area = document.getElementById("ruler-area");
   var strip = document.getElementById("strip");
   var input = document.getElementById("ruler");
@@ -49,26 +49,27 @@
       !stepDownLabel || !stepUpLabel || !deltaEl || !statusEl ||
       !logBtn || !logLabel || !logCheck || !resetBtn) return;
 
-  var WEIGHT_MAX = 500;
-  var WEIGHT_SPLIT = 30;
-  var WEIGHT_STEP_LOW = 1;
-  var WEIGHT_STEP_HIGH = 2.5;
-  var WEIGHT_LABEL_LOW = 5;
-  var WEIGHT_LABEL_HIGH = 10;
+  var WEIGHT_MIN = 20;
+  var WEIGHT_SPLIT = 100;
+  var WEIGHT_MAX = 300;
+  var WEIGHT_STEP_LOW = 2.5;
+  var WEIGHT_STEP_HIGH = 5;
+  var WEIGHT_LABEL = 10;
+  var WEIGHT_JUMP_EVERY = 10;
   var REPS_MIN = 0;
   var REPS_MAX = 100;
   var REPS_STEP = 1;
   var REPS_LABEL = 5;
+  var REPS_JUMP_EVERY = 5;
   var E1RM_MAX_REPS = 12;
   var DEFAULT_REST_SECONDS = 90;
 
-  var TICK = 12; // px between ticks, identical in weight and reps mode
   var LAST_WEIGHT = 77.5;
   var LAST_REPS = 8;
   var LAST_E1RM = LAST_WEIGHT * (1 + LAST_REPS / 30);
 
   var weightValues = [];
-  for (var kg = 0; kg <= WEIGHT_SPLIT; kg += WEIGHT_STEP_LOW) weightValues.push(kg);
+  for (var kg = WEIGHT_MIN; kg <= WEIGHT_SPLIT; kg += WEIGHT_STEP_LOW) weightValues.push(kg);
   for (var w = WEIGHT_SPLIT + WEIGHT_STEP_HIGH; w <= WEIGHT_MAX; w += WEIGHT_STEP_HIGH) weightValues.push(w);
 
   var repsValues = [];
@@ -79,7 +80,8 @@
   var weightIndex = weightValues.indexOf(80);
   var repsIndex = repsValues.indexOf(8);
   var pendingIndex = weightIndex;
-  var pos = weightIndex * TICK;
+  function tickPx() { return mode === "weight" ? 18 : 14; }
+  var pos = weightIndex * tickPx();
   var shown = -1;
   var logged = false;
   var restLeft = DEFAULT_REST_SECONDS;
@@ -91,9 +93,42 @@
     if (mode === "weight") weightIndex = i;
     else repsIndex = i;
   }
-  function maxPos() { return (activeValues().length - 1) * TICK; }
+  function maxPos() { return (activeValues().length - 1) * tickPx(); }
   function clampPos(x) { return Math.max(0, Math.min(maxPos(), x)); }
   function clampIndex(i) { return Math.max(0, Math.min(activeValues().length - 1, i)); }
+
+  function valueAtPos(px) {
+    var values = activeValues();
+    var f = clampPos(px) / tickPx();
+    var lo = Math.floor(f);
+    var hi = Math.min(values.length - 1, Math.ceil(f));
+    return values[lo] + (values[hi] - values[lo]) * (f - lo);
+  }
+
+  // Same snap-to-round-number jump as core/Ruler.kt (jumpTarget): nearest 10 kg or 5 reps.
+  function jumpTarget(value, toward) {
+    var values = activeValues();
+    var minVal = values[0];
+    var maxVal = values[values.length - 1];
+    var jumpEvery = mode === "weight" ? WEIGHT_JUMP_EVERY : REPS_JUMP_EVERY;
+    var eps = 1e-6;
+    var tapped = Math.max(minVal, Math.min(maxVal, value));
+    var lower = Math.floor(tapped / jumpEvery + eps) * jumpEvery;
+    var upper = lower + jumpEvery;
+    var below = tapped - lower;
+    var above = upper - tapped;
+    var target;
+    if (Math.abs(below - above) > eps) {
+      target = below < above ? lower : upper;
+    } else if (Math.abs(toward - lower) < Math.abs(toward - upper) - eps) {
+      target = lower;
+    } else {
+      target = upper;
+    }
+    var minSnap = Math.ceil(minVal / jumpEvery - eps) * jumpEvery;
+    var maxSnap = Math.floor(maxVal / jumpEvery + eps) * jumpEvery;
+    return Math.max(minSnap, Math.min(maxSnap, target));
+  }
 
   function formatNum(v) {
     var s = Number.isInteger(v) ? String(v) : v.toFixed(1);
@@ -144,18 +179,17 @@
 
   function buildStrip() {
     var values = activeValues();
+    var tp = tickPx();
     input.max = String(values.length - 1);
     input.setAttribute("aria-label", mode === "weight" ? (swedish ? "Vikt" : "Weight") : "Reps");
     var html = "";
     values.forEach(function (v, i) {
-      var major = mode === "weight"
-        ? (v < WEIGHT_SPLIT ? v % WEIGHT_LABEL_LOW === 0 : v % WEIGHT_LABEL_HIGH === 0)
-        : (v % REPS_LABEL === 0);
-      html += '<div class="tick' + (major ? " major" : "") + '" style="left:' + (i * TICK) + 'px"></div>';
-      if (major) html += '<div class="label" style="left:' + (i * TICK) + 'px">' + formatNum(v) + "</div>";
+      var major = mode === "weight" ? (v % WEIGHT_LABEL === 0) : (v % REPS_LABEL === 0);
+      html += '<div class="tick' + (major ? " major" : "") + '" style="left:' + (i * tp) + 'px"></div>';
+      if (major) html += '<div class="label" style="left:' + (i * tp) + 'px">' + formatNum(v) + "</div>";
     });
     strip.innerHTML = html;
-    strip.style.width = (values.length * TICK) + "px";
+    strip.style.width = (values.length * tp) + "px";
   }
 
   function updateReadouts() {
@@ -216,8 +250,9 @@
   }
 
   function render() {
+    var tp = tickPx();
     strip.style.transform = "translateX(" + (area.clientWidth / 2 - pos) + "px)";
-    var index = clampIndex(Math.round(pos / TICK));
+    var index = clampIndex(Math.round(pos / tp));
     if (index !== shown) {
       shown = index;
       setCurrentIndex(index);
@@ -239,9 +274,10 @@
   // Eases to a tick: what a release, a key, a step button or a tap ends with.
   function settle(target) {
     stop();
-    var targetIdx = clampIndex(Math.round(target / TICK));
+    var tp = tickPx();
+    var targetIdx = clampIndex(Math.round(target / tp));
     pendingIndex = targetIdx;
-    target = targetIdx * TICK;
+    target = targetIdx * tp;
     if (still) { pos = target; render(); return; }
     settling = true;
     var from = pos, start = performance.now(), duration = 220;
@@ -285,7 +321,7 @@
     fieldReps.setAttribute("aria-pressed", String(mode === "reps"));
     buildStrip();
     shown = -1;
-    pos = currentIndex() * TICK;
+    pos = currentIndex() * tickPx();
     render();
   }
 
@@ -296,7 +332,7 @@
     clearLogged();
     var base = settling ? pendingIndex : currentIndex();
     var targetIndex = clampIndex(base + delta);
-    settle(targetIndex * TICK);
+    settle(targetIndex * tickPx());
   }
 
   stepDownBtn.addEventListener("click", function () { stepBy(-1); });
@@ -346,10 +382,13 @@
     if (!dragging) return;
     dragging = false;
     area.classList.remove("dragging");
-    if (moved < 4) {
-      // A tap: to the tick under the finger, as the app's tap does.
+    if (moved < 6) {
+      // A tap: to the nearest round ten (or five reps) under the finger, as in the app.
       var rect = area.getBoundingClientRect();
-      settle(pos + (e.clientX - rect.left - rect.width / 2));
+      var underPos = clampPos(pos + (e.clientX - rect.left - rect.width / 2));
+      var targetVal = jumpTarget(valueAtPos(underPos), valueAtPos(pos));
+      var targetIdx = activeValues().indexOf(targetVal);
+      if (targetIdx >= 0) settle(targetIdx * tickPx());
       return;
     }
     var first = samples[0], lastSample = samples[samples.length - 1];
@@ -362,9 +401,8 @@
   // Keys and screen readers move the hidden range input; the strip follows.
   input.addEventListener("input", function () {
     clearLogged();
-    settle(Number(input.value) * TICK);
+    settle(Number(input.value) * tickPx());
   });
-  area.addEventListener("click", function () { input.focus({ preventScroll: true }); });
   window.addEventListener("resize", render);
 
   buildStrip();

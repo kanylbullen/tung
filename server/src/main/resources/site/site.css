@@ -356,21 +356,27 @@ header.top {
 
 /* Ruler + local-step minus/plus buttons */
 .ruler-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 
 .step-btn {
   appearance: none;
   display: inline-flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  min-width: 52px;
-  height: 60px;
-  padding: 0 8px;
+  gap: 8px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--sunken);
@@ -383,12 +389,13 @@ header.top {
 .step-btn:hover:not(:disabled) { border-color: var(--border-strong); }
 .step-btn:active:not(:disabled) { transform: scale(0.96); }
 .step-btn:disabled { opacity: 0.4; cursor: default; }
-.step-sign { font-size: 21px; font-weight: 700; line-height: 1; }
-.step-val { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 3px; white-space: nowrap; }
+.step-sign { font-size: 20px; font-weight: 700; line-height: 1; }
+.step-val { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 0; white-space: nowrap; }
 
 .ruler {
   position: relative;
-  height: 60px;
+  width: 100%;
+  height: 66px;
   background: var(--sunken);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -410,11 +417,11 @@ header.top {
 
 .ruler.dragging { cursor: grabbing; }
 .ruler .strip { position: absolute; top: 0; left: 0; height: 100%; will-change: transform; }
-.ruler .tick { position: absolute; top: 6px; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--border-strong); }
-.ruler .tick.major { height: 26px; background: var(--muted); }
+.ruler .tick { position: absolute; top: 8px; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--border-strong); }
+.ruler .tick.major { height: 28px; background: var(--muted); }
 .ruler .label {
   position: absolute;
-  top: 35px;
+  top: 40px;
   transform: translateX(-50%);
   font-size: 12px;
   color: var(--muted);
@@ -426,7 +433,7 @@ header.top {
   left: 50%;
   z-index: 2;
   width: 4px;
-  height: 34px;
+  height: 38px;
   margin-left: -2px;
   border-radius: 0 0 2px 2px;
   background: var(--accent);
