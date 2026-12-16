@@ -62,21 +62,30 @@ class SiteTest {
             Regex("""var\s+$name\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*;""").find(js)?.groupValues?.get(1)?.toDouble()
                 ?: error("$name not found in /site/home.js")
 
-        assertEquals(WEIGHT_RULER.max, jsNumber("WEIGHT_MAX"))
-        assertEquals(WEIGHT_RULER.segments[1].from, jsNumber("WEIGHT_SPLIT"))
-        assertEquals(WEIGHT_RULER.segments[0].step, jsNumber("WEIGHT_STEP_LOW"))
-        assertEquals(WEIGHT_RULER.segments[1].step, jsNumber("WEIGHT_STEP_HIGH"))
-        assertEquals(WEIGHT_RULER.segments[0].labelEvery, jsNumber("WEIGHT_LABEL_LOW"))
-        assertEquals(WEIGHT_RULER.segments[1].labelEvery, jsNumber("WEIGHT_LABEL_HIGH"))
+        val weightMin = jsNumber("WEIGHT_MIN")
+        val weightSplit = jsNumber("WEIGHT_SPLIT")
+        val weightMax = jsNumber("WEIGHT_MAX")
+        val stepLow = jsNumber("WEIGHT_STEP_LOW")
+        val stepHigh = jsNumber("WEIGHT_STEP_HIGH")
+        assertEquals(20.0, weightMin)
+        assertEquals(100.0, weightSplit)
+        assertEquals(300.0, weightMax)
+        assertEquals(2.5, stepLow)
+        assertEquals(5.0, stepHigh)
+        assertEquals(10.0, jsNumber("WEIGHT_LABEL"))
+        assertEquals(WEIGHT_RULER.jumpEvery, jsNumber("WEIGHT_JUMP_EVERY"))
+
         assertEquals(REPS_RULER.segments[0].from, jsNumber("REPS_MIN"))
         assertEquals(REPS_RULER.max, jsNumber("REPS_MAX"))
         assertEquals(REPS_RULER.segments[0].step, jsNumber("REPS_STEP"))
         assertEquals(REPS_RULER.segments[0].labelEvery, jsNumber("REPS_LABEL"))
+        assertEquals(REPS_RULER.jumpEvery, jsNumber("REPS_JUMP_EVERY"))
         assertEquals(E1RM_MAX_REPS, jsNumber("E1RM_MAX_REPS").toInt())
         assertEquals(DEFAULT_REST_SECONDS, jsNumber("DEFAULT_REST_SECONDS").toInt())
 
+        val expectedWeightLastTick = ((weightSplit - weightMin) / stepLow + (weightMax - weightSplit) / stepHigh).toInt()
         val rulerMax = Regex("""<input\s+id="ruler"[^>]*\bmax="([0-9]+)"""").find(html)?.groupValues?.get(1)?.toInt()
-        assertEquals(WEIGHT_RULER.lastTick, rulerMax)
+        assertEquals(expectedWeightLastTick, rulerMax)
     }
 
     @Test
