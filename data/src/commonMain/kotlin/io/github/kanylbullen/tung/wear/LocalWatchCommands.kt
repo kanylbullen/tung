@@ -14,10 +14,12 @@ import io.github.kanylbullen.tung.core.wear.WatchCommand
 import io.github.kanylbullen.tung.data.Workout
 import io.github.kanylbullen.tung.data.WorkoutExerciseWithSets
 import io.github.kanylbullen.tung.data.WorkoutRepository
-import io.github.kanylbullen.tung.timer.RestTimerController
+import io.github.kanylbullen.tung.timer.RestTimerStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 /**
  * A standalone watch's taps, applied on the watch. Every change to training
@@ -34,12 +36,13 @@ import kotlinx.coroutines.sync.withLock
  * @param workouts read only: the workout in progress and its sets, to check a
  *   tap against what is on screen and to move the current set.
  */
+@OptIn(ExperimentalTime::class)
 class LocalWatchCommands(
     private val commands: CommandHandler,
     private val workouts: WorkoutRepository,
-    private val restTimer: RestTimerController,
+    private val restTimer: RestTimerStore,
     private val selection: WearSelectionHolder,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val lock = Mutex()
 

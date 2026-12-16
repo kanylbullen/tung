@@ -1,6 +1,5 @@
 package io.github.kanylbullen.tung.wear
 
-import android.content.Context
 import io.github.kanylbullen.tung.core.LoggedSet
 import io.github.kanylbullen.tung.core.RestTimer
 import io.github.kanylbullen.tung.core.SetIndex
@@ -13,6 +12,7 @@ import io.github.kanylbullen.tung.core.wear.WatchRoutine
 import io.github.kanylbullen.tung.core.wear.WatchSet
 import io.github.kanylbullen.tung.core.wear.WatchWorkoutState
 import io.github.kanylbullen.tung.core.wear.toWatch
+import io.github.kanylbullen.tung.data.Exercise
 import io.github.kanylbullen.tung.data.ExerciseRepository
 import io.github.kanylbullen.tung.data.RoutineRepository
 import io.github.kanylbullen.tung.data.RoutineSummaryRow
@@ -20,9 +20,7 @@ import io.github.kanylbullen.tung.data.Workout
 import io.github.kanylbullen.tung.data.WorkoutExerciseWithSets
 import io.github.kanylbullen.tung.data.WorkoutRepository
 import io.github.kanylbullen.tung.data.lastInputOf
-import io.github.kanylbullen.tung.ongoing.routineTargets
-import io.github.kanylbullen.tung.timer.RestTimerController
-import io.github.kanylbullen.tung.ui.common.displayName
+import io.github.kanylbullen.tung.timer.RestTimerStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +30,11 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 /**
  * The watch's choice of current set, kept in memory next to the database it
@@ -67,24 +69,25 @@ class WearSelectionHolder {
  * @param restChanges emits whenever the stored rest timer may have changed
  *   (the settings DataStore's data); the timer itself is read through [restTimer].
  * @param serverUrl the server this device is signed in to, carried in the state.
+ * @param exerciseName an exercise's name in this device's language (Android's
+ *   resources, the iPhone's and the Apple Watch's catalogue).
  * @param exerciseRepository where [WatchWorkoutState.addable] comes from; null offers none.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTime::class)
 class WatchStateSource(
-    context: Context,
+    private val exerciseName: (Exercise) -> String,
     private val workouts: WorkoutRepository,
     private val routines: RoutineRepository,
-    private val restTimer: RestTimerController,
+    private val restTimer: RestTimerStore,
     private val restChanges: Flow<Any?>,
     val selection: WearSelectionHolder = WearSelectionHolder(),
     private val serverUrl: Flow<String?> = flowOf(null),
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val exerciseRepository: ExerciseRepository? = null,
 ) {
-    private val appContext = context.applicationContext ?: context
-
     /** Last session's sets per (workout, exercise). They cannot change while that workout is in progress. */
-    private val lastTimeCache = ConcurrentHashMap<Pair<String, String>, List<LoggedSet>>()
+    private val lastTimeCache = HashMap<Pair<String, String>, List<LoggedSet>>()
+    private val lastTimeLock = Mutex()
 
     /**
      * Exercises worth adding, most recently trained first, for the workout in
@@ -134,7 +137,7 @@ class WatchStateSource(
         val exercises = parts.exercises.map { e ->
             WatchExercise(
                 workoutExerciseId = e.workoutExercise.id,
-                name = e.exercise.displayName(appContext),
+                name = exerciseName(e.exercise),
                 sets = e.sortedSets.map { WatchSet(it.id, it.position, it.weightKg, it.reps, it.completed) },
                 lastTime = lastTime(workoutId, e.exercise.id).map { it.toWatch() },
                 targetSets = parts.targets[e.exercise.id],
@@ -168,7 +171,7 @@ class WatchStateSource(
         val candidates = addableCache?.takeIf { it.first == workoutId }?.second ?: run {
             val byId = repository.observeExercises().first().associateBy { it.id }
             workouts.recentHistory(ADDABLE_HISTORY).flatMap { it.exerciseIdsInOrder }.distinct()
-                .mapNotNull { id -> byId[id]?.let { WatchChoice(id, it.displayName(appContext)) } }
+                .mapNotNull { id -> byId[id]?.let { WatchChoice(id, exerciseName(it)) } }
                 .also { found -> addableCache = if (found.isEmpty()) null else workoutId to found }
         }
         return candidates.filter { it.exerciseId !in inWorkout }.take(ADDABLE_LIMIT)
@@ -176,8 +179,12 @@ class WatchStateSource(
 
     private suspend fun lastTime(workoutId: String, exerciseId: String): List<LoggedSet> {
         val key = workoutId to exerciseId
-        lastTimeCache[key]?.let { return it }
-        return workouts.previousSessionSets(exerciseId, workoutId).also { lastTimeCache[key] = it }
+        lastTimeLock.withLock { lastTimeCache[key] }?.let { return it }
+        val sets = workouts.previousSessionSets(exerciseId, workoutId)
+        // An empty answer is not kept, as with [addableCache]: a freshly linked
+        // watch gets its history from a sync that may land mid-workout.
+        if (sets.isNotEmpty()) lastTimeLock.withLock { lastTimeCache[key] = sets }
+        return sets
     }
 
     private data class ActiveParts(
@@ -236,3 +243,13 @@ internal fun lastTouchedByTime(exercises: List<WorkoutExerciseWithSets>): Int? =
         .mapNotNull { (i, e) -> e.sets.maxOfOrNull { it.updatedAt }?.let { i to it } }
         .maxByOrNull { it.second }
         ?.first
+
+/** Each exercise's target sets in [routineId] (the largest, should it be listed twice); none without a routine. */
+internal fun routineTargets(routines: RoutineRepository, routineId: String?): Flow<Map<String, Int>> =
+    if (routineId == null) {
+        flowOf(emptyMap())
+    } else {
+        routines.observeRoutineExercises(routineId).map { rows ->
+            rows.groupBy { it.routineExercise.exerciseId }.mapValues { (_, same) -> same.maxOf { it.routineExercise.targetSets } }
+        }
+    }

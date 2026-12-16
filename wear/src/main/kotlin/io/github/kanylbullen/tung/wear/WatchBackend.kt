@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.kanylbullen.tung.core.wear.WatchCommand
 import io.github.kanylbullen.tung.core.wear.WatchWorkoutState
 import io.github.kanylbullen.tung.data.TungContainer
+import io.github.kanylbullen.tung.ui.common.displayName
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -28,7 +29,7 @@ interface WatchBackend {
  */
 class LocalWatchBackend(container: TungContainer, context: Context) : WatchBackend {
     private val source = WatchStateSource(
-        context = context,
+        exerciseName = { it.displayName(context) },
         workouts = container.workoutRepository,
         routines = container.routineRepository,
         restTimer = container.restTimer,

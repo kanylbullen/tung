@@ -91,3 +91,54 @@ targets:
         script: |
           cd "$SRCROOT/.."
           ./gradlew :ui:embedAndSignAppleFrameworkForXcode --no-daemon
+  # The Apple Watch app: SwiftUI screens over the data module's watchOS
+  # framework TungWatchCore (Kotlin's `watch/TungWatch`). It runs on its own
+  # (linked to an account with a code from the phone) and is not yet embedded
+  # in the iPhone app; build it alone with `-scheme TungWatch`.
+  TungWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    scheme: {}
+    sources:
+      - TungWatch
+      # The exercise catalogue at the bundle's top level, read by TungWatch.kt.
+      - path: ../catalog/core.json
+        buildPhase: resources
+      - path: ../catalog/extended.json
+        buildPhase: resources
+    info:
+      path: TungWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Tung
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, sv]
+        WKApplication: true
+        # A watch app that needs no iPhone app running: it syncs with the server itself.
+        WKRunsIndependentlyOfCompanionApp: true
+        WKCompanionAppBundleIdentifier: io.github.kanylbullen.tung
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.kanylbullen.tung.watchkitapp
+        # Tung's accent (#F2C230), the phone's Tung.colors.accent in the dark theme a watch always has.
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        DEVELOPMENT_TEAM: 55BB3CFVQ3
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        PRODUCT_NAME: TungWatch
+        TARGETED_DEVICE_FAMILY: "4"
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../data/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework TungWatchCore"
+        # data has watchosSimulatorArm64 and no x86_64 simulator target.
+        "ARCHS[sdk=watchsimulator*]": arm64
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    preBuildScripts:
+      - name: Build the TungWatchCore framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :data:embedAndSignAppleFrameworkForXcode --no-daemon

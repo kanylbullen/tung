@@ -65,6 +65,23 @@ xcodebuild -project Tung.xcodeproj -scheme Tung -sdk iphoneos \
 `-allowProvisioningUpdates` lets xcodebuild register the device and make the
 profile, as Xcode does when you run from it.
 
+## Apple Watch
+
+`TungWatch/` is the Apple Watch app, a second target in the same project
+(CLAUDE.md, "Apple Watch"). Build and run it in a simulator:
+
+```sh
+xcodegen
+xcodebuild -project Tung.xcodeproj -scheme TungWatch \
+  -destination 'platform=watchOS Simulator,name=Apple Watch Series 12 (46mm)' \
+  -derivedDataPath build-dd CODE_SIGNING_ALLOWED=NO build
+xcrun simctl install booted build-dd/Build/Products/Debug-watchsimulator/TungWatch.app
+xcrun simctl launch booted io.github.kanylbullen.tung.watchkitapp -demo workout
+```
+
+`-demo workout` (debug builds only) starts a demo routine; `-demo rest` also
+logs its first set. It is not embedded in the iPhone app yet.
+
 ## TestFlight
 
 `scripts/testflight.sh` archives a Release build and uploads it to App Store
