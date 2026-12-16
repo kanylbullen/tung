@@ -26,14 +26,12 @@
     });
   });
 
-  // --- Interactive set logger (matches core/Ruler.kt and core/progress/Sessions.kt) ---
+  // --- Interactive set logger (matches core/Ruler.kt, Sessions.kt, Records.kt and RestTimer.kt; verified by SiteTest) ---
   var area = document.getElementById("ruler-area");
   var strip = document.getElementById("strip");
   var input = document.getElementById("ruler");
   var weightEl = document.getElementById("weight");
   var repsEl = document.getElementById("reps");
-  if (!area || !strip || !input || !weightEl || !repsEl) return;
-
   var fieldWeight = document.getElementById("field-weight");
   var fieldReps = document.getElementById("field-reps");
   var stepDownBtn = document.getElementById("step-down");
@@ -44,30 +42,47 @@
   var statusEl = document.getElementById("inst-status");
   var logBtn = document.getElementById("log-set");
   var logLabel = document.getElementById("log-label");
-  var logCheck = logBtn ? logBtn.querySelector(".log-check") : null;
+  var logCheck = logBtn && logBtn.querySelector(".log-check");
   var resetBtn = document.getElementById("reset-set");
+  if (!area || !strip || !input || !weightEl || !repsEl ||
+      !fieldWeight || !fieldReps || !stepDownBtn || !stepUpBtn ||
+      !stepDownLabel || !stepUpLabel || !deltaEl || !statusEl ||
+      !logBtn || !logLabel || !logCheck || !resetBtn) return;
+
+  var WEIGHT_MAX = 500;
+  var WEIGHT_SPLIT = 30;
+  var WEIGHT_STEP_LOW = 1;
+  var WEIGHT_STEP_HIGH = 2.5;
+  var WEIGHT_LABEL_LOW = 5;
+  var WEIGHT_LABEL_HIGH = 10;
+  var REPS_MIN = 0;
+  var REPS_MAX = 100;
+  var REPS_STEP = 1;
+  var REPS_LABEL = 5;
+  var E1RM_MAX_REPS = 12;
+  var DEFAULT_REST_SECONDS = 90;
 
   var TICK = 12; // px between ticks, identical in weight and reps mode
   var LAST_WEIGHT = 77.5;
   var LAST_REPS = 8;
   var LAST_E1RM = LAST_WEIGHT * (1 + LAST_REPS / 30);
-  var E1RM_MAX_REPS = 12;
 
   var weightValues = [];
-  for (var kg = 0; kg <= 30; kg++) weightValues.push(kg);
-  for (var w = 32.5; w <= 300; w += 2.5) weightValues.push(w);
+  for (var kg = 0; kg <= WEIGHT_SPLIT; kg += WEIGHT_STEP_LOW) weightValues.push(kg);
+  for (var w = WEIGHT_SPLIT + WEIGHT_STEP_HIGH; w <= WEIGHT_MAX; w += WEIGHT_STEP_HIGH) weightValues.push(w);
 
   var repsValues = [];
-  for (var r = 1; r <= 50; r++) repsValues.push(r);
+  for (var r = REPS_MIN; r <= REPS_MAX; r += REPS_STEP) repsValues.push(r);
 
   var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var mode = "weight";
   var weightIndex = weightValues.indexOf(80);
   var repsIndex = repsValues.indexOf(8);
+  var pendingIndex = weightIndex;
   var pos = weightIndex * TICK;
   var shown = -1;
   var logged = false;
-  var restLeft = 90;
+  var restLeft = DEFAULT_REST_SECONDS;
   var restTimer = 0;
 
   function activeValues() { return mode === "weight" ? weightValues : repsValues; }
@@ -97,6 +112,16 @@
     return reps === 1 ? weight : weight * (1 + reps / 30);
   }
 
+  // Same priority as core/progress/Records.kt (beatsRecord): heaviest -> estimated 1RM -> most reps.
+  function beatsRecord(weight, reps) {
+    if (reps < 1) return null;
+    if (weight > LAST_WEIGHT) return "HEAVIEST_WEIGHT";
+    var e1rm = estimated1Rm(weight, reps);
+    if (e1rm !== null && e1rm > LAST_E1RM) return "BEST_E1RM";
+    if (weight <= LAST_WEIGHT && reps > LAST_REPS) return "MOST_REPS";
+    return null;
+  }
+
   function formatRest(sec) {
     var m = Math.floor(sec / 60);
     var s = sec % 60;
@@ -111,9 +136,9 @@
       clearInterval(restTimer);
       restTimer = 0;
     }
-    if (logBtn) logBtn.classList.remove("is-logged");
-    if (logCheck) logCheck.hidden = true;
-    if (resetBtn) resetBtn.hidden = true;
+    logBtn.classList.remove("is-logged");
+    logCheck.hidden = true;
+    resetBtn.hidden = true;
     updateReadouts();
   }
 
@@ -124,8 +149,8 @@
     var html = "";
     values.forEach(function (v, i) {
       var major = mode === "weight"
-        ? (v < 30 ? v % 5 === 0 : v % 10 === 0)
-        : (v === 1 || v % 5 === 0);
+        ? (v < WEIGHT_SPLIT ? v % WEIGHT_LABEL_LOW === 0 : v % WEIGHT_LABEL_HIGH === 0)
+        : (v % REPS_LABEL === 0);
       html += '<div class="tick' + (major ? " major" : "") + '" style="left:' + (i * TICK) + 'px"></div>';
       if (major) html += '<div class="label" style="left:' + (i * TICK) + 'px">' + formatNum(v) + "</div>";
     });
@@ -141,55 +166,51 @@
 
     var values = activeValues();
     var idx = currentIndex();
-    if (stepDownBtn) stepDownBtn.disabled = idx === 0;
-    if (stepUpBtn) stepUpBtn.disabled = idx === values.length - 1;
+    stepDownBtn.disabled = idx === 0;
+    stepUpBtn.disabled = idx === values.length - 1;
 
-    if (stepDownLabel && stepUpLabel) {
-      if (mode === "weight") {
-        var downStep = idx > 0 ? weight - weightValues[idx - 1] : 1;
-        var upStep = idx < values.length - 1 ? weightValues[idx + 1] - weight : 2.5;
-        stepDownLabel.textContent = formatNum(downStep) + " kg";
-        stepUpLabel.textContent = formatNum(upStep) + " kg";
-      } else {
-        stepDownLabel.textContent = "1 rep";
-        stepUpLabel.textContent = "1 rep";
-      }
+    if (mode === "weight") {
+      var downStep = idx > 0 ? weight - weightValues[idx - 1] : WEIGHT_STEP_LOW;
+      var upStep = idx < values.length - 1 ? weightValues[idx + 1] - weight : WEIGHT_STEP_HIGH;
+      stepDownLabel.textContent = formatNum(downStep) + " kg";
+      stepUpLabel.textContent = formatNum(upStep) + " kg";
+    } else {
+      stepDownLabel.textContent = "1 rep";
+      stepUpLabel.textContent = "1 rep";
     }
 
-    if (deltaEl) {
-      var dw = weight - LAST_WEIGHT;
-      var dr = reps - LAST_REPS;
-      if (dw !== 0) {
-        deltaEl.hidden = false;
-        deltaEl.classList.toggle("is-neg", dw < 0);
-        deltaEl.textContent = (dw > 0 ? "+" : "−") + formatNum(Math.abs(dw)) + " kg";
-      } else if (dr !== 0) {
-        deltaEl.hidden = false;
-        deltaEl.classList.toggle("is-neg", dr < 0);
-        deltaEl.textContent = (dr > 0 ? "+" : "−") + Math.abs(dr) + (Math.abs(dr) === 1 ? " rep" : " reps");
-      } else {
-        deltaEl.hidden = true;
-      }
+    var dw = weight - LAST_WEIGHT;
+    var dr = reps - LAST_REPS;
+    if (dw !== 0) {
+      deltaEl.hidden = false;
+      deltaEl.classList.toggle("is-neg", dw < 0);
+      deltaEl.textContent = (dw > 0 ? "+" : "−") + formatNum(Math.abs(dw)) + " kg";
+    } else if (dr !== 0) {
+      deltaEl.hidden = false;
+      deltaEl.classList.toggle("is-neg", dr < 0);
+      deltaEl.textContent = (dr > 0 ? "+" : "−") + Math.abs(dr) + (Math.abs(dr) === 1 ? " rep" : " reps");
+    } else {
+      deltaEl.hidden = true;
     }
 
-    if (statusEl) {
-      var e1rm = estimated1Rm(weight, reps);
-      var beats = weight > LAST_WEIGHT || (e1rm !== null && e1rm > LAST_E1RM);
-      statusEl.classList.toggle("is-record", beats);
+    var e1rm = estimated1Rm(weight, reps);
+    var record = beatsRecord(weight, reps);
+    statusEl.classList.toggle("is-record", record !== null);
+    if (record !== null) {
       if (e1rm !== null) {
-        var rounded = formatInt(e1rm);
-        if (beats) {
-          statusEl.textContent = (swedish ? "Nytt rekord · 1RM " : "New record · 1RM ") + rounded + " kg";
-        } else {
-          statusEl.textContent = (swedish ? "Uppsk. 1RM " : "Est. 1RM ") + rounded + " kg";
-        }
+        statusEl.textContent = (swedish ? "Nytt rekord · 1RM " : "New record · 1RM ") + formatInt(e1rm) + " kg";
+      } else if (record === "HEAVIEST_WEIGHT") {
+        statusEl.textContent = (swedish ? "Nytt rekord · " : "New record · ") + formatNum(weight) + " kg";
       } else {
-        var vol = formatInt(weight * reps);
-        statusEl.textContent = (swedish ? "Volym " : "Volume ") + vol + " kg";
+        statusEl.textContent = (swedish ? "Nytt rekord · " : "New record · ") + reps + " reps";
       }
+    } else if (e1rm !== null) {
+      statusEl.textContent = (swedish ? "Uppsk. 1RM " : "Est. 1RM ") + formatInt(e1rm) + " kg";
+    } else {
+      statusEl.textContent = (swedish ? "Volym " : "Volume ") + formatInt(weight * reps) + " kg";
     }
 
-    if (logLabel && !logged) {
+    if (!logged) {
       logLabel.textContent = (swedish ? "Logga set · " : "Log set · ") + formatNum(weight) + " × " + reps;
     }
   }
@@ -208,19 +229,32 @@
   }
 
   var frame = 0;
-  function stop() { if (frame) cancelAnimationFrame(frame); frame = 0; }
+  var settling = false;
+  function stop() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    settling = false;
+  }
 
   // Eases to a tick: what a release, a key, a step button or a tap ends with.
   function settle(target) {
     stop();
-    target = clampPos(Math.round(target / TICK) * TICK);
+    var targetIdx = clampIndex(Math.round(target / TICK));
+    pendingIndex = targetIdx;
+    target = targetIdx * TICK;
     if (still) { pos = target; render(); return; }
+    settling = true;
     var from = pos, start = performance.now(), duration = 220;
     (function step(now) {
       var t = Math.min(1, (now - start) / duration);
       pos = from + (target - from) * (1 - Math.pow(1 - t, 3));
       render();
-      frame = t < 1 ? requestAnimationFrame(step) : 0;
+      if (t < 1) {
+        frame = requestAnimationFrame(step);
+      } else {
+        frame = 0;
+        settling = false;
+      }
     })(start);
   }
 
@@ -244,57 +278,51 @@
     clearLogged();
     stop();
     mode = nextMode;
-    if (fieldWeight) {
-      fieldWeight.classList.toggle("active", mode === "weight");
-      fieldWeight.setAttribute("aria-pressed", String(mode === "weight"));
-    }
-    if (fieldReps) {
-      fieldReps.classList.toggle("active", mode === "reps");
-      fieldReps.setAttribute("aria-pressed", String(mode === "reps"));
-    }
+    pendingIndex = currentIndex();
+    fieldWeight.classList.toggle("active", mode === "weight");
+    fieldWeight.setAttribute("aria-pressed", String(mode === "weight"));
+    fieldReps.classList.toggle("active", mode === "reps");
+    fieldReps.setAttribute("aria-pressed", String(mode === "reps"));
     buildStrip();
     shown = -1;
     pos = currentIndex() * TICK;
     render();
   }
 
-  if (fieldWeight) fieldWeight.addEventListener("click", function () { setMode("weight"); });
-  if (fieldReps) fieldReps.addEventListener("click", function () { setMode("reps"); });
+  fieldWeight.addEventListener("click", function () { setMode("weight"); });
+  fieldReps.addEventListener("click", function () { setMode("reps"); });
 
   function stepBy(delta) {
     clearLogged();
-    var targetIndex = clampIndex(currentIndex() + delta);
+    var base = settling ? pendingIndex : currentIndex();
+    var targetIndex = clampIndex(base + delta);
     settle(targetIndex * TICK);
   }
 
-  if (stepDownBtn) stepDownBtn.addEventListener("click", function () { stepBy(-1); });
-  if (stepUpBtn) stepUpBtn.addEventListener("click", function () { stepBy(1); });
+  stepDownBtn.addEventListener("click", function () { stepBy(-1); });
+  stepUpBtn.addEventListener("click", function () { stepBy(1); });
 
-  if (logBtn) {
-    logBtn.addEventListener("click", function () {
-      if (logged) return;
-      logged = true;
-      restLeft = 90;
-      logBtn.classList.add("is-logged");
-      if (logCheck) logCheck.hidden = false;
-      if (resetBtn) resetBtn.hidden = false;
-      if (logLabel) logLabel.textContent = formatRest(restLeft);
-      restTimer = setInterval(function () {
-        restLeft -= 1;
-        if (restLeft <= 0) {
-          clearInterval(restTimer);
-          restTimer = 0;
-          if (logLabel) logLabel.textContent = swedish ? "Vila klar" : "Rest done";
-        } else if (logLabel) {
-          logLabel.textContent = formatRest(restLeft);
-        }
-      }, 1000);
-    });
-  }
+  logBtn.addEventListener("click", function () {
+    if (logged) return;
+    logged = true;
+    restLeft = DEFAULT_REST_SECONDS;
+    logBtn.classList.add("is-logged");
+    logCheck.hidden = false;
+    resetBtn.hidden = false;
+    logLabel.textContent = formatRest(restLeft);
+    restTimer = setInterval(function () {
+      restLeft -= 1;
+      if (restLeft <= 0) {
+        clearInterval(restTimer);
+        restTimer = 0;
+        logLabel.textContent = swedish ? "Vila klar" : "Rest done";
+      } else {
+        logLabel.textContent = formatRest(restLeft);
+      }
+    }, 1000);
+  });
 
-  if (resetBtn) {
-    resetBtn.addEventListener("click", clearLogged);
-  }
+  resetBtn.addEventListener("click", clearLogged);
 
   var dragging = false, startX = 0, startPos = 0, moved = 0, samples = [];
   area.addEventListener("pointerdown", function (e) {
