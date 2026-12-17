@@ -78,12 +78,13 @@ fun ProgressScreen(container: WebContainer, account: Account) {
                         append(strings.metricLabel(ProgressMetric.E1RM))
                         trend.latest?.let { append(" ").append(container.volume(it)).append(" ").append(container.unitSymbol) }
                         append(strings.separator)
-                        val change = trend.change
+                        // Convert before rounding: 1 kg is 2.2 lb, not "no change".
+                        val change = trend.change?.let { kgToUnit(it.delta, container.weightUnit) }
                         append(
                             when {
                                 trend.values.size < 2 -> strings.sessionsIn(trend.values.size, strings.rangeLong(range))
-                                change == null || kotlin.math.round(change.delta) == 0.0 -> strings.noChangeIn(strings.rangeLong(range))
-                                else -> strings.changeIn(signedWhole(kgToUnit(change.delta, container.weightUnit), locale) + " " + container.unitSymbol, strings.rangeLong(range))
+                                change == null || kotlin.math.round(change) == 0.0 -> strings.noChangeIn(strings.rangeLong(range))
+                                else -> strings.changeIn(signedWhole(change, locale) + " " + container.unitSymbol, strings.rangeLong(range))
                             },
                         )
                     }
@@ -117,7 +118,7 @@ fun ProgressScreen(container: WebContainer, account: Account) {
     }
 }
 
-/** A record's number as written: kilos, reps, or a set. */
+/** A record's number as written in the shown unit, reps, or a set. */
 private fun recordValue(record: PersonalRecord, container: WebContainer): String {
     val locale = container.locale
     return when (record.kind) {

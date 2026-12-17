@@ -45,7 +45,7 @@ fun dateTime(epochMillis: Long, locale: String): String {
     return Intl.DateTimeFormat(locale, options).format(Date(epochMillis.toDouble()))
 }
 
-/** Whole kilos with the locale's grouping: "12 450", the phone's `localVolume`. */
+/** A number in whole units with the locale's grouping: "12 450"; [value] is already in the shown unit (see [volumeText]). */
 fun wholeNumber(value: Double, locale: String): String {
     val options: dynamic = js("({})")
     options.maximumFractionDigits = 0
@@ -130,7 +130,7 @@ fun shortMonthDay(date: kotlinx.datetime.LocalDate, locale: String): String {
     return Intl.DateTimeFormat(locale, options).format(Date(Date.UTC(date.year, date.monthNumber - 1, date.dayOfMonth, 12, 0, 0, 0)))
 }
 
-/** A change with its sign: "+14", "−3" (the minus sign), as kilos in whole numbers. */
+/** A change with its sign: "+14", "−3" (the minus sign), in whole numbers of the shown unit ([delta] already converted). */
 fun signedWhole(delta: Double, locale: String): String {
     val whole = kotlin.math.round(delta)
     return when {

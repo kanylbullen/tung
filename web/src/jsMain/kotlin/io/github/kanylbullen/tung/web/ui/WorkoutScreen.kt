@@ -591,7 +591,7 @@ enum class Field { WEIGHT, REPS }
 /**
  * The input sheet, the app's one bold move: the number huge (type it, or),
  * the ruler under it, −/+ by the local step (core's [RulerScale.stepUp]) of
- * [weightScale] for a weight (the exercise's: half kilos for a dumbbell),
+ * [weightScale] for a weight (the exercise's and the unit's: half kilos or single pounds for a dumbbell),
  * "Apply to all sets not ticked" when there are others, and Done.
  */
 @Composable
@@ -612,7 +612,9 @@ private fun InputSheet(
     var value by remember { mutableStateOf(start) }
     var typed by remember { mutableStateOf(format(field, start, container.locale)) }
     var toAll by remember { mutableStateOf(false) }
+    var invalid by remember { mutableStateOf(false) }
     fun set(v: Double) {
+        invalid = false
         value = v
         typed = format(field, v, container.locale)
     }
@@ -627,6 +629,7 @@ private fun InputSheet(
             onInput { event ->
                 typed = event.value
                 val parsed = if (field == Field.WEIGHT) parseWeight(event.value, unit) else parseReps(event.value)?.toDouble()
+                invalid = parsed == null
                 if (parsed != null) value = parsed
             }
             onFocus { it.target.asDynamic().select() }
@@ -651,7 +654,7 @@ private fun InputSheet(
                 Span { Text(strings.applyToOpenSets) }
             }
         }
-        Button({ classes("primary"); onClick { onDone(if (field == Field.WEIGHT) parseWeightToKg(formatWeight(value, '.'), unit, initial) ?: unitToKg(value, unit) else value, toAll) } }) { Text(strings.done) }
+        Button({ classes("primary"); if (invalid) disabled(); onClick { onDone(if (field == Field.WEIGHT) parseWeightToKg(formatWeight(value, '.'), unit, initial) ?: unitToKg(value, unit) else value, toAll) } }) { Text(strings.done) }
     }
 }
 
