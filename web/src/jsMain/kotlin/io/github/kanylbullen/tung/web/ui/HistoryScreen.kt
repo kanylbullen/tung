@@ -154,8 +154,8 @@ fun WorkoutRow(row: HistoryRow, container: WebContainer, now: Long) {
         }
     }
     Div({ classes("volume", "numbers") }) {
-        Text(wholeNumber(row.volumeKg, container.locale))
-        Span({ classes("unit") }) { Text(strings.kg) }
+        Text(container.volume(row.volumeKg))
+        Span({ classes("unit") }) { Text(container.unitSymbol) }
     }
 }
 

@@ -76,7 +76,7 @@ fun WorkoutDetailScreen(container: WebContainer, id: String) {
         Div({ classes("stats") }) {
             Stat(durationText(detail.durationMillis, strings), strings.duration)
             Stat(detail.sets.toString(), strings.setsLabel)
-            Stat(wholeNumber(detail.volumeKg, locale), strings.volumeKg)
+            Stat(container.volume(detail.volumeKg), strings.volumeLabel(container.unitSymbol))
         }
         val vitals = listOfNotNull(
             detail.avgHeartRate?.let { strings.heartRate(it, detail.maxHeartRate) },
@@ -170,19 +170,19 @@ fun DetailExerciseBlock(container: WebContainer, exercise: DetailExercise, recor
             Div {
                 H2 { Text(exercise.name) }
                 P({ classes("details", "numbers") }) {
-                    Text(strings.bestSetLine(exercise.sets.size, wholeNumber(exercise.volumeKg, locale), exercise.e1rmKg?.let { wholeNumber(it, locale) }))
+                    Text(strings.bestSetLine(exercise.sets.size, container.volume(exercise.volumeKg), exercise.e1rmKg?.let { container.volume(it) }, container.unitSymbol))
                 }
                 if (record) P({ classes("details", "accent") }) { Text(strings.newRecord) }
             }
             exercise.best?.let { best ->
-                Div({ classes("best", "numbers") }) { Text(weightText(best.weightKg, locale) + " × " + best.reps) }
+                Div({ classes("best", "numbers") }) { Text(container.weight(best.weightKg) + " × " + best.reps) }
             }
         }
         Ul({ classes("detail-sets", "numbers") }) {
             exercise.sets.forEachIndexed { n, set ->
                 Li {
                     Span({ classes("muted") }) { Text("${n + 1}") }
-                    Span { Text(weightText(set.weightKg, locale) + " kg × " + set.reps) }
+                    Span { Text(container.weight(set.weightKg) + " " + container.unitSymbol + " × " + set.reps) }
                 }
             }
         }

@@ -1,6 +1,9 @@
 package io.github.kanylbullen.tung.web
 
 import io.github.kanylbullen.tung.core.SetIndex
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.core.formatWeightIn
+import io.github.kanylbullen.tung.core.unitToKg
 import io.github.kanylbullen.tung.core.voice.VoiceIntent
 import io.github.kanylbullen.tung.web.voice.VoiceAction
 import io.github.kanylbullen.tung.web.voice.VoiceProblem
@@ -27,6 +30,14 @@ class VoiceModelTest {
         assertEquals("s2", apply.set.id)
         assertEquals(false, apply.log)
         assertEquals(0.0, assertIs<VoiceAction.Apply>(act(VoiceIntent.AdjustWeight(-100.0))).weightKg)
+    }
+
+    @Test
+    fun anAdjustmentInPoundsReadsBackAsPoundsMore() {
+        // "plus five" in pounds is 2.26796185 kg; added to 80 kg and kept to a millionth, it shows as 85 lb more.
+        val deltaKg = unitToKg(5.0, WeightUnit.LB)
+        val kg = assertIs<VoiceAction.Apply>(act(VoiceIntent.AdjustWeight(deltaKg))).weightKg!!
+        assertEquals(formatWeightIn(80.0, WeightUnit.LB, '.').toDouble() + 5.0, formatWeightIn(kg, WeightUnit.LB, '.').toDouble())
     }
 
     @Test

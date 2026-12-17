@@ -145,7 +145,7 @@ private fun Proposal(container: WebContainer, proposal: AiProposal) {
         container.store.exercises.get(candidate.id)?.let { exerciseDisplayName(it, container.catalogueNames, strings.tag) } ?: candidate.displayName
     fun setText(set: PlannedSet): String = when {
         set.weightKg == null && set.reps == null -> strings.setFromLastTime
-        else -> (set.weightKg?.let { weightText(it, locale) + " kg" } ?: "?") + " × " + (set.reps?.toString() ?: "?")
+        else -> (set.weightKg?.let { weightText(it, locale, container.weightUnit) + " " + container.unitSymbol } ?: "?") + " × " + (set.reps?.toString() ?: "?")
     }
 
     Div({ classes("proposal") }) {

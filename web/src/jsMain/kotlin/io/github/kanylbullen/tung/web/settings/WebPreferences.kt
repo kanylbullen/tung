@@ -3,6 +3,7 @@ package io.github.kanylbullen.tung.web.settings
 import io.github.kanylbullen.tung.core.DEFAULT_REST_SECONDS
 import io.github.kanylbullen.tung.core.Equipment
 import io.github.kanylbullen.tung.core.MAX_REST_SECONDS
+import io.github.kanylbullen.tung.core.WeightUnit
 import io.github.kanylbullen.tung.core.catalog.EquipmentFilter
 import kotlinx.browser.window
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,16 @@ class WebPreferences {
         read(EQUIPMENT)?.split(',')?.filter { it.isNotBlank() }?.let { EquipmentFilter.fromKeys(it) }?.takeIf { it.isNotEmpty() }
             ?: EquipmentFilter.ALL,
     )
+
+    private val _weightUnit = MutableStateFlow(WeightUnit.fromKey(read(WEIGHT_UNIT)))
+
+    /** The unit weights are shown and typed in; display only, everything stored and synced is kilos. Kilograms until changed. */
+    val weightUnit: StateFlow<WeightUnit> = _weightUnit.asStateFlow()
+
+    fun setWeightUnit(unit: WeightUnit) {
+        _weightUnit.value = unit
+        write(WEIGHT_UNIT, unit.key)
+    }
 
     /** The rest after a set when the exercise has none of its own, 0 to 300 s; 90 s until changed. */
     val restSeconds: StateFlow<Int> = _restSeconds.asStateFlow()
@@ -51,6 +62,7 @@ class WebPreferences {
     private companion object {
         const val REST = "tung-rest-default"
         const val EQUIPMENT = "tung-my-equipment"
+        const val WEIGHT_UNIT = "tung-weight-unit"
 
         fun read(key: String): String? = try {
             window.localStorage.getItem(key)

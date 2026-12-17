@@ -1,5 +1,8 @@
 package io.github.kanylbullen.tung.web.ui
 
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.core.formatWeightIn
+import io.github.kanylbullen.tung.core.kgToUnit
 import io.github.kanylbullen.tung.web.i18n.Strings
 import kotlin.js.Date
 
@@ -42,7 +45,7 @@ fun dateTime(epochMillis: Long, locale: String): String {
     return Intl.DateTimeFormat(locale, options).format(Date(epochMillis.toDouble()))
 }
 
-/** Whole kilos with the locale's grouping: "12 450", the phone's `localVolume`. */
+/** A number in whole units with the locale's grouping: "12 450"; [value] is already in the shown unit (see [volumeText]). */
 fun wholeNumber(value: Double, locale: String): String {
     val options: dynamic = js("({})")
     options.maximumFractionDigits = 0
@@ -79,8 +82,12 @@ fun weekdayName(date: kotlinx.datetime.LocalDate, locale: String): String {
 }
 
 /** A weight as the app writes it: "80", "82.5" ("82,5" where the locale writes a decimal comma). */
-fun weightText(kg: Double, locale: String): String =
-    io.github.kanylbullen.tung.core.formatWeight(kg, if (decimalComma(locale)) ',' else '.')
+fun weightText(kg: Double, locale: String, unit: WeightUnit = WeightUnit.KG): String =
+    formatWeightIn(kg, unit, if (decimalComma(locale)) ',' else '.')
+
+/** A weight or volume in whole [unit]s with the locale's grouping: [wholeNumber] of [kg] converted. */
+fun volumeText(kg: Double, locale: String, unit: WeightUnit = WeightUnit.KG): String =
+    wholeNumber(kgToUnit(kg, unit), locale)
 
 /** Whether [locale] writes a decimal comma, by the browser's own number format. */
 fun decimalComma(locale: String): Boolean {
@@ -90,8 +97,8 @@ fun decimalComma(locale: String): Boolean {
 }
 
 /** "80 × 8, 80 × 8, 82.5 × 6": sets as a muted line. */
-fun setsText(sets: List<io.github.kanylbullen.tung.core.LoggedSet>, locale: String): String =
-    sets.joinToString(", ") { weightText(it.weightKg, locale) + " × " + it.reps }
+fun setsText(sets: List<io.github.kanylbullen.tung.core.LoggedSet>, locale: String, unit: WeightUnit = WeightUnit.KG): String =
+    sets.joinToString(", ") { weightText(it.weightKg, locale, unit) + " × " + it.reps }
 
 /** "4:07" or "1:12:30", a running clock. */
 fun clockText(millis: Long): String {
@@ -123,7 +130,7 @@ fun shortMonthDay(date: kotlinx.datetime.LocalDate, locale: String): String {
     return Intl.DateTimeFormat(locale, options).format(Date(Date.UTC(date.year, date.monthNumber - 1, date.dayOfMonth, 12, 0, 0, 0)))
 }
 
-/** A change with its sign: "+14", "−3" (the minus sign), as kilos in whole numbers. */
+/** A change with its sign: "+14", "−3" (the minus sign), in whole numbers of the shown unit ([delta] already converted). */
 fun signedWhole(delta: Double, locale: String): String {
     val whole = kotlin.math.round(delta)
     return when {

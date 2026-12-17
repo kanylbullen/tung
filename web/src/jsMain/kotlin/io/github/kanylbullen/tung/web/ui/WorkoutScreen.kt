@@ -13,6 +13,10 @@ import io.github.kanylbullen.tung.core.REPS_RULER
 import io.github.kanylbullen.tung.core.RestTimer
 import io.github.kanylbullen.tung.core.RulerScale
 import io.github.kanylbullen.tung.core.StickyAction
+import io.github.kanylbullen.tung.core.weightInUnit
+import io.github.kanylbullen.tung.core.parseWeightToKg
+import io.github.kanylbullen.tung.core.unitToKg
+import io.github.kanylbullen.tung.core.formatWeight
 import io.github.kanylbullen.tung.core.weightRulerFor
 import io.github.kanylbullen.tung.core.catalog.browseNameOrder
 import io.github.kanylbullen.tung.core.command.Command
@@ -49,6 +53,7 @@ import kotlin.js.Date
 import kotlinx.browser.window
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Button
@@ -246,10 +251,10 @@ fun WorkoutScreen(container: WebContainer) {
             return
         }
         val current = currentSet(workout.completed, selectedSetId?.let(workout::indexOf), touchedIndex)
-        val action = voiceAction(parseUtterance(text, VoiceLanguage.of(strings.tag)), workout, current, touchedIndex) {
+        val action = voiceAction(parseUtterance(text, VoiceLanguage.of(strings.tag), container.weightUnit), workout, current, touchedIndex) {
             it.restSeconds ?: container.preferences.restSeconds.value
         }
-        fun weight(kg: Double) = weightText(kg, container.locale)
+        fun weight(kg: Double) = container.weight(kg)
         echo = when (action) {
             is VoiceAction.Apply -> {
                 touchedExerciseId = action.exercise.workoutExerciseId
@@ -341,7 +346,7 @@ fun WorkoutScreen(container: WebContainer) {
         is StickyAction.LogSet -> {
             val exercise = workout.exercises[action.at.exercise]
             val set = exercise.sets[action.at.set]
-            val values = weightText(set.weightKg, container.locale) + " × " + set.reps
+            val values = container.weight(set.weightKg) + " × " + set.reps
             Button({
                 classes("sticky")
                 onClick {
@@ -360,7 +365,7 @@ fun WorkoutScreen(container: WebContainer) {
         is StickyAction.AddSet -> {
             val exercise = workout.exercises[action.exercise]
             val last = action.copyOf?.let { exercise.sets[it] }
-            val values = last?.let { weightText(it.weightKg, container.locale) + " × " + it.reps } ?: ""
+            val values = last?.let { container.weight(it.weightKg) + " × " + it.reps } ?: ""
             Button({
                 classes("sticky")
                 onClick {
@@ -384,7 +389,7 @@ fun WorkoutScreen(container: WebContainer) {
                 container = container,
                 field = target.field,
                 initial = if (target.field == Field.WEIGHT) set.weightKg else set.reps.toDouble(),
-                weightScale = weightRulerFor(exercise.equipment),
+                weightScale = weightRulerFor(exercise.equipment, container.weightUnit),
                 othersOpen = exercise.sets.any { it.id != set.id && !it.completed },
                 onClose = { editing = null },
             ) { value, toAll ->
@@ -503,7 +508,7 @@ private fun ExerciseBlock(
             }) { Text("×") }
         }
         if (exercise.last.isNotEmpty()) {
-            P({ classes("last-line", "numbers") }) { Text(strings.last(setsText(exercise.last, locale))) }
+            P({ classes("last-line", "numbers") }) { Text(strings.last(setsText(exercise.last, locale, container.weightUnit))) }
         }
         Ul({ classes("sets") }) {
             exercise.sets.forEach { set ->
@@ -553,11 +558,11 @@ private fun SetRow(
         Span({ classes("set-values", "numbers") }) {
             Button({
                 classes("value")
-                attr("aria-label", strings.weight + " " + weightText(set.weightKg, container.locale) + " kg")
+                attr("aria-label", strings.weight + " " + container.weight(set.weightKg) + " " + container.unitSymbol)
                 onClick { onEdit(EditTarget(set.id, Field.WEIGHT)) }
             }) {
-                Span({ classes("big") }) { Text(weightText(set.weightKg, container.locale)) }
-                Span({ classes("unit") }) { Text("kg") }
+                Span({ classes("big") }) { Text(container.weight(set.weightKg)) }
+                Span({ classes("unit") }) { Text(container.unitSymbol) }
             }
             Span({ classes("times") }) { Text("×") }
             Button({
@@ -587,7 +592,7 @@ enum class Field { WEIGHT, REPS }
 /**
  * The input sheet, the app's one bold move: the number huge (type it, or),
  * the ruler under it, −/+ by the local step (core's [RulerScale.stepUp]) of
- * [weightScale] for a weight (the exercise's: half kilos for a dumbbell),
+ * [weightScale] for a weight (the exercise's and the unit's: half kilos or single pounds for a dumbbell),
  * "Apply to all sets not ticked" when there are others, and Done.
  */
 @Composable
@@ -602,10 +607,15 @@ private fun InputSheet(
 ) {
     val strings = container.strings
     val scale = if (field == Field.WEIGHT) weightScale else REPS_RULER
-    var value by remember { mutableStateOf(initial) }
-    var typed by remember { mutableStateOf(format(field, initial, container.locale)) }
+    // The sheet works in the shown unit; a weight goes back as kilos (parseWeightToKg keeps an unchanged one exactly).
+    val unit = container.weightUnit
+    val start = if (field == Field.WEIGHT) weightInUnit(initial, unit) else initial
+    var value by remember { mutableStateOf(start) }
+    var typed by remember { mutableStateOf(format(field, start, container.locale)) }
     var toAll by remember { mutableStateOf(false) }
+    var invalid by remember { mutableStateOf(false) }
     fun set(v: Double) {
+        invalid = false
         value = v
         typed = format(field, v, container.locale)
     }
@@ -619,23 +629,24 @@ private fun InputSheet(
             attr("aria-label", if (field == Field.WEIGHT) strings.weight else strings.reps)
             onInput { event ->
                 typed = event.value
-                val parsed = if (field == Field.WEIGHT) parseWeight(event.value) else parseReps(event.value)?.toDouble()
+                val parsed = if (field == Field.WEIGHT) parseWeight(event.value, unit) else parseReps(event.value)?.toDouble()
+                invalid = parsed == null
                 if (parsed != null) value = parsed
             }
             onFocus { it.target.asDynamic().select() }
         }
-        Div({ classes("sheet-unit") }) { Text(if (field == Field.WEIGHT) "kg" else "reps") }
+        Div({ classes("sheet-unit") }) { Text(if (field == Field.WEIGHT) container.unitSymbol else "reps") }
         Ruler(scale, value, label = { format(field, it, container.locale) }) { v -> set(v) }
         Div({ classes("steppers") }) {
             Button({
                 classes("stepper")
                 attr("aria-label", strings.less)
-                onClick { set(if (field == Field.WEIGHT) stepWeight(value, -1, weightScale) else stepReps(value.toInt(), -1).toDouble()) }
+                onClick { set(if (field == Field.WEIGHT) stepWeight(value, -1, weightScale, unit) else stepReps(value.toInt(), -1).toDouble()) }
             }) { Text("−") }
             Button({
                 classes("stepper")
                 attr("aria-label", strings.more)
-                onClick { set(if (field == Field.WEIGHT) stepWeight(value, 1, weightScale) else stepReps(value.toInt(), 1).toDouble()) }
+                onClick { set(if (field == Field.WEIGHT) stepWeight(value, 1, weightScale, unit) else stepReps(value.toInt(), 1).toDouble()) }
             }) { Text("+") }
         }
         if (othersOpen) {
@@ -644,12 +655,12 @@ private fun InputSheet(
                 Span { Text(strings.applyToOpenSets) }
             }
         }
-        Button({ classes("primary"); onClick { onDone(value, toAll) } }) { Text(strings.done) }
+        Button({ classes("primary"); if (invalid) disabled(); onClick { onDone(if (field == Field.WEIGHT) parseWeightToKg(formatWeight(value, '.'), unit, initial) ?: unitToKg(value, unit) else value, toAll) } }) { Text(strings.done) }
     }
 }
 
 private fun format(field: Field, value: Double, locale: String): String =
-    if (field == Field.WEIGHT) weightText(value, locale) else value.toInt().toString()
+    if (field == Field.WEIGHT) formatWeight(value, if (decimalComma(locale)) ',' else '.') else value.toInt().toString()
 
 /** The rest timer kept across reloads of the page, in the browser's local storage. */
 private object RestStore {
