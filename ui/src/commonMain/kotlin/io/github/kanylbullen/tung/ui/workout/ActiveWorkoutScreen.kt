@@ -223,7 +223,7 @@ fun ActiveWorkoutScreen(
     // A workout that opens with every set ticked asks nothing (the sticky Add set button is there).
     var askWhatNext by rememberSaveable { mutableStateOf(false) }
     var wasAllTicked by remember { mutableStateOf<Boolean?>(null) }
-    var loggedBefore by remember { mutableStateOf(0) }
+    var loggedBefore by remember { mutableIntStateOf(0) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     /** The workout exercise "Remove exercise" asks about, because it has logged sets; null when not asking. */
     var confirmRemoveId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -327,7 +327,7 @@ fun ActiveWorkoutScreen(
     val sticky = state.sticky
     val current = (sticky as? StickyButton.LogSet)?.current
     val allTicked = sticky is StickyButton.AddSet
-    LaunchedEffect(allTicked, state.loading) {
+    LaunchedEffect(allTicked, state.loggedSetCount, state.loading) {
         if (state.loading) return@LaunchedEffect
         // A tick or Log set, not a delete or a sync: the number of logged sets went up as the last one closed.
         if (wasAllTicked == false && allTicked && state.loggedSetCount > loggedBefore) askWhatNext = true
