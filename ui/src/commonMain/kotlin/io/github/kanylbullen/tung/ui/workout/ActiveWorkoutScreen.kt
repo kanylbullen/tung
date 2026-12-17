@@ -221,8 +221,9 @@ fun ActiveWorkoutScreen(
     // Issue #216: the moment the last set is ticked, ask what next. Once per "all ticked" moment: a
     // dismissal stays dismissed until a set is added or un-ticked and the last one is ticked again.
     // A workout that opens with every set ticked asks nothing (the sticky Add set button is there).
-    var askWhatNext by remember { mutableStateOf(false) }
+    var askWhatNext by rememberSaveable { mutableStateOf(false) }
     var wasAllTicked by remember { mutableStateOf<Boolean?>(null) }
+    var loggedBefore by remember { mutableStateOf(0) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     /** The workout exercise "Remove exercise" asks about, because it has logged sets; null when not asking. */
     var confirmRemoveId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -328,9 +329,11 @@ fun ActiveWorkoutScreen(
     val allTicked = sticky is StickyButton.AddSet
     LaunchedEffect(allTicked, state.loading) {
         if (state.loading) return@LaunchedEffect
-        if (wasAllTicked == false && allTicked && state.loggedSetCount > 0) askWhatNext = true
+        // A tick or Log set, not a delete or a sync: the number of logged sets went up as the last one closed.
+        if (wasAllTicked == false && allTicked && state.loggedSetCount > loggedBefore) askWhatNext = true
         if (!allTicked) askWhatNext = false
         wasAllTicked = allTicked
+        loggedBefore = state.loggedSetCount
     }
 
     // The ViewModel asks for a scroll (a set added, an exercise added, the current set moved on).
@@ -717,7 +720,7 @@ fun ActiveWorkoutScreen(
     }
 
     val addSetTo = (sticky as? StickyButton.AddSet)?.exercise
-    if (askWhatNext && addSetTo != null) {
+    if (askWhatNext && addSetTo != null && !confirmFinish) {
         AlertDialog(
             onDismissRequest = { askWhatNext = false },
             containerColor = Tung.colors.raised,
@@ -730,7 +733,7 @@ fun ActiveWorkoutScreen(
                         onClick = { askWhatNext = false; confirmFinish = true },
                     )
                     SecondaryButton(
-                        text = stringResource(Res.string.workout_all_logged_add_set, exerciseDisplayName(addSetTo.nameKey, addSetTo.name)),
+                        text = stringResource(Res.string.workout_sticky_add_set_empty, exerciseDisplayName(addSetTo.nameKey, addSetTo.name)),
                         onClick = { askWhatNext = false; vm.addSetFromButton(addSetTo.workoutExerciseId) },
                     )
                     SecondaryButton(

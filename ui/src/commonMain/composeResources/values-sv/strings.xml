@@ -301,7 +301,6 @@
     <string name="voice_mic_stop">Sluta lyssna</string>
     <string name="voice_mic_tap">Säg vikt och reps</string>
     <string name="workout_all_logged_title">Alla set loggade</string>
-    <string name="workout_all_logged_add_set">Lägg till set · %1$s</string>
     <string name="workout_add_exercise">Lägg till övning</string>
     <string name="workout_add_set">+ Set</string>
     <string name="workout_add_set_description">Lägg till set i %1$s</string>
