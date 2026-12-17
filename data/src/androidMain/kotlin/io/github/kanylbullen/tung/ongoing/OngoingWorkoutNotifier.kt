@@ -152,6 +152,12 @@ class OngoingWorkoutNotifier(
 
     /** A timer's re-post of [workout]: nothing when a post came after the one that set the timer. */
     @Synchronized
+    /** Alerts only while the post that scheduled it is still the one on show: a skipped, replaced or ended rest stays quiet. */
+    @Synchronized
+    private fun restOverIfCurrent(at: Long, workoutId: String, endsAtMillis: Long) {
+        if (at == generation && job?.isActive == true) onRestOver(workoutId, endsAtMillis)
+    }
+
     private fun repost(at: Long, workout: OngoingWorkout) {
         if (at == generation) show(workout)
     }
@@ -189,7 +195,7 @@ class OngoingWorkoutNotifier(
         if (restEndsAt != null) {
             restEnd = scope.launch {
                 delay(restEndsAt - now)
-                onRestOver(workout.workoutId, restEndsAt)
+                restOverIfCurrent(current, workout.workoutId, restEndsAt)
                 repost(current, workout)
             }
         }
