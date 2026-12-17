@@ -82,13 +82,13 @@ class OngoingWorkoutNotifier(
     private val liveUpdate: Boolean = false,
     /** When the workout on show will pause (epoch millis), or null for none: the phone and the watch set [PauseAlarm] with it. */
     private val pauseAlarm: (atMillis: Long?) -> Unit = {},
-    private val decorate: (builder: NotificationCompat.Builder, workout: OngoingWorkout, open: PendingIntent) -> Unit = { _, _, _ -> },
     /**
      * The rest on show ended (workout id, its end). A backup for [RestAlarm], which is only
      * inexact without "Alarms & reminders" and may be minutes late in the background (#215);
      * the callback must be idempotent per rest ([io.github.kanylbullen.tung.timer.RestAlerts.restOver] is).
      */
     private val onRestOver: (workoutId: String, endsAtMillis: Long) -> Unit = { _, _ -> },
+    private val decorate: (builder: NotificationCompat.Builder, workout: OngoingWorkout, open: PendingIntent) -> Unit = { _, _, _ -> },
 ) {
     private val context: Context = context.applicationContext ?: context
     private var job: Job? = null
