@@ -59,6 +59,7 @@ class PastWorkoutFlowTest : FlowTest() {
         addExercise("bench", benchPress)
         clickText(str(Res.string.workout_log_set, benchPress, "80", "8"))
         waitForDescription(str(Res.string.workout_mark_undone, 1))
+        dismissAllLogged()
         screenshot("2-past-workout")
 
         clickText(str(Res.string.workout_finish))
@@ -100,6 +101,7 @@ class PastWorkoutFlowTest : FlowTest() {
         addExercise("bench", benchPress)
         clickText(str(Res.string.workout_log_set, benchPress, "80", "8"))
         waitForDescription(str(Res.string.workout_mark_undone, 1))
+        dismissAllLogged()
         compose.onNode(hasContentDescription(str(Res.string.rest_title))).assertDoesNotExist()
         screenshot("1-no-rest")
 

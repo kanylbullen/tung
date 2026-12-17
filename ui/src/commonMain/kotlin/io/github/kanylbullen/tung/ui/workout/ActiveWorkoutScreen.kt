@@ -218,6 +218,12 @@ fun ActiveWorkoutScreen(
 
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     var confirmFinish by remember { mutableStateOf(false) }
+    // Issue #216: the moment the last set is ticked, ask what next. Once per "all ticked" moment: a
+    // dismissal stays dismissed until a set is added or un-ticked and the last one is ticked again.
+    // A workout that opens with every set ticked asks nothing (the sticky Add set button is there).
+    var askWhatNext by rememberSaveable { mutableStateOf(false) }
+    var wasAllTicked by remember { mutableStateOf<Boolean?>(null) }
+    var loggedBefore by remember { mutableIntStateOf(0) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     /** The workout exercise "Remove exercise" asks about, because it has logged sets; null when not asking. */
     var confirmRemoveId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -320,6 +326,15 @@ fun ActiveWorkoutScreen(
 
     val sticky = state.sticky
     val current = (sticky as? StickyButton.LogSet)?.current
+    val allTicked = sticky is StickyButton.AddSet
+    LaunchedEffect(allTicked, state.loggedSetCount, state.loading) {
+        if (state.loading) return@LaunchedEffect
+        // A tick or Log set, not a delete or a sync: the number of logged sets went up as the last one closed.
+        if (wasAllTicked == false && allTicked && state.loggedSetCount > loggedBefore) askWhatNext = true
+        if (!allTicked) askWhatNext = false
+        wasAllTicked = allTicked
+        loggedBefore = state.loggedSetCount
+    }
 
     // The ViewModel asks for a scroll (a set added, an exercise added, the current set moved on).
     // A set or exercise that was just written may not be in the list yet; the effect waits for it.
@@ -698,6 +713,39 @@ fun ActiveWorkoutScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmFinish = false }) {
+                    Text(stringResource(Res.string.workout_keep_training), color = Tung.colors.text)
+                }
+            },
+        )
+    }
+
+    val addSetTo = (sticky as? StickyButton.AddSet)?.exercise
+    if (askWhatNext && addSetTo != null && !confirmFinish) {
+        AlertDialog(
+            onDismissRequest = { askWhatNext = false },
+            containerColor = Tung.colors.raised,
+            tonalElevation = 0.dp,
+            title = { Text(stringResource(Res.string.workout_all_logged_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(
+                        text = stringResource(Res.string.workout_finish),
+                        onClick = { if (askWhatNext) { askWhatNext = false; confirmFinish = true } },
+                    )
+                    SecondaryButton(
+                        text = stringResource(Res.string.workout_sticky_add_set_empty, exerciseDisplayName(addSetTo.nameKey, addSetTo.name)),
+                        // A second tap before the dialog is gone finds the flag already down: one set, one picker.
+                        onClick = { if (askWhatNext) { askWhatNext = false; vm.addSetFromButton(addSetTo.workoutExerciseId) } },
+                    )
+                    SecondaryButton(
+                        text = stringResource(Res.string.workout_add_exercise),
+                        onClick = { if (askWhatNext) { askWhatNext = false; onAddExercise() } },
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { askWhatNext = false }) {
                     Text(stringResource(Res.string.workout_keep_training), color = Tung.colors.text)
                 }
             },
