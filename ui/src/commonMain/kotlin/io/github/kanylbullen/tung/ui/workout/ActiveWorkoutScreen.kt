@@ -523,6 +523,7 @@ fun ActiveWorkoutScreen(
                 listState = listState,
                 contentPadding = padding,
                 currentSetId = current?.set?.id,
+                resting = rest != null,
                 onSelectExercise = vm::selectExercise,
                 onSelectSet = vm::selectSet,
                 onEdit = { setId, field -> editing = EditTarget(setId, field) },
@@ -744,8 +745,8 @@ fun ActiveWorkoutScreen(
  * With every set logged it reads "Add set · Bench press · 80 × 8" for the
  * exercise just logged (issue #64): logging never adds a set by itself.
  *
- * While a [rest] runs the button counts it down and names what comes next,
- * "Rest 0:56 · next: Bench press 80 × 8" (issue #201), in the secondary
+ * While a [rest] runs the button counts it down (the next set is marked "Next" on its row),
+ * "Rest 0:56" (issue #201), in the secondary
  * style: a tap ends the rest, and only the next one logs. A double tap can no
  * longer log two sets. The countdown in the top bar stays, with its +30 s.
  */
@@ -805,16 +806,9 @@ private fun LogSetBar(
             }
             if (rest != null) {
                 val left = restLeftText(rest, now)
-                val next = when (sticky) {
-                    is StickyButton.LogSet -> {
-                        val set = sticky.current.set
-                        val reps = if (set.reps > 0) set.reps.toString() else stringResource(Res.string.workout_reps_empty)
-                        val name = exerciseDisplayName(sticky.current.exercise.nameKey, sticky.current.exercise.name)
-                        stringResource(Res.string.workout_rest_next_set, left, name, localWeight(set.weightKg), reps)
-                    }
-                    is StickyButton.AddSet -> stringResource(Res.string.workout_rest_next, left, text)
-                }
-                // The text says it all to a screen reader too: the rest, what is left, and what follows.
+                // The next set is named on its own row ("Next"), so the button holds only the countdown.
+                val next = stringResource(Res.string.workout_rest, left)
+                // The text says it all to a screen reader too: the rest and what is left.
                 SecondaryButton(text = next, onClick = onClick, modifier = Modifier.weight(1f))
             } else {
                 PrimaryButton(text = text, onClick = onClick, modifier = Modifier.weight(1f))
@@ -948,6 +942,7 @@ private fun WorkoutList(
     listState: LazyListState,
     contentPadding: PaddingValues,
     currentSetId: String?,
+    resting: Boolean,
     onSelectExercise: (String) -> Unit,
     onSelectSet: (workoutExerciseId: String, setId: String) -> Unit,
     onEdit: (String, Field) -> Unit,
@@ -1002,6 +997,7 @@ private fun WorkoutList(
                 SwipeableSetRow(
                     set = set,
                     isCurrent = set.id == currentSetId,
+                    isNext = resting && set.id == currentSetId,
                     open = openSetId == set.id,
                     onOpenChange = { isOpen ->
                         if (isOpen) openSetId = set.id else if (openSetId == set.id) openSetId = null
@@ -1155,6 +1151,7 @@ private val REVEAL_WIDTH = 96.dp
 private fun SwipeableSetRow(
     set: ActiveSetUi,
     isCurrent: Boolean,
+    isNext: Boolean,
     open: Boolean,
     onOpenChange: (Boolean) -> Unit,
     onSelect: () -> Unit,
@@ -1228,7 +1225,7 @@ private fun SwipeableSetRow(
                 .offset { IntOffset(swipe.requireOffset().roundToInt(), 0) }
                 .anchoredDraggable(swipe, Orientation.Horizontal),
         ) {
-            SetRow(set, isCurrent, deleteAction, onSelect, onEditWeight, onEditReps, onToggle)
+            SetRow(set, isCurrent, isNext, deleteAction, onSelect, onEditWeight, onEditReps, onToggle)
             if (open) {
                 // While open, a tap on the row closes it instead of reaching a cell.
                 Box(
@@ -1245,6 +1242,7 @@ private fun SwipeableSetRow(
 private fun SetRow(
     set: ActiveSetUi,
     isCurrent: Boolean,
+    isNext: Boolean,
     deleteAction: List<CustomAccessibilityAction>,
     onSelect: () -> Unit,
     onEditWeight: () -> Unit,
@@ -1307,6 +1305,14 @@ private fun SetRow(
                     actions = deleteAction,
                     onClick = onEditReps,
                 )
+                if (isNext) {
+                    Text(
+                        stringResource(Res.string.workout_next_set),
+                        style = Tung.numbers.inline,
+                        color = Tung.colors.accentText,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
             }
             set.previous?.let { prev ->
                 Text(

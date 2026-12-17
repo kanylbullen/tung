@@ -664,8 +664,9 @@ and drops one that already ended. The rest per exercise is
 ("Rest timer…", 0–300 s in 30 s steps) as an ordinary update with
 `updatedAt`. The countdown sits next to the elapsed time; tapping it shows
 Skip and +30 s. **While a rest runs the sticky button counts it down too**
-(issue #201): "Rest 0:56 · next: Bench press 80 × 8" (`workout_rest_next_set`,
-or `workout_rest_next` before Add set's text) in the secondary style, and its
+(issue #201): "Rest 0:56" (`workout_rest`) in the secondary style, and the current
+set's row says "Next" after its numbers while the rest runs
+(`workout_next_set`), so the button never wraps; its
 first tap ends the rest (`skipRest`); only the next tap logs, so a double tap
 cannot log two sets. Voice "done" and the notification's Log set are
 unchanged. Flow tests end a rest with `endRestFromButton()` (`FlowTest`). The menu's other item, "Remove exercise", asks first when
