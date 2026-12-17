@@ -40,6 +40,7 @@ import io.github.kanylbullen.tung.sync.SyncStore
 import io.github.kanylbullen.tung.sync.TokenStore
 import io.github.kanylbullen.tung.sync.WorkManagerSyncScheduler
 import io.github.kanylbullen.tung.sync.syncHttpClient
+import io.github.kanylbullen.tung.timer.RestAlerts
 import io.github.kanylbullen.tung.timer.RestTimerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -208,6 +209,7 @@ class TungContainer(
             appScope,
             liveUpdate = true,
             pauseAlarm = { PauseAlarm.set(this.context, it) },
+            onRestOver = { id, endsAt -> RestAlerts.restOver(this.context, id, endsAt) },
         )
     }
 

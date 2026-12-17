@@ -82,6 +82,12 @@ class OngoingWorkoutNotifier(
     private val liveUpdate: Boolean = false,
     /** When the workout on show will pause (epoch millis), or null for none: the phone and the watch set [PauseAlarm] with it. */
     private val pauseAlarm: (atMillis: Long?) -> Unit = {},
+    /**
+     * The rest on show ended (workout id, its end). A backup for [RestAlarm], which is only
+     * inexact without "Alarms & reminders" and may be minutes late in the background (#215);
+     * the callback must be idempotent per rest ([io.github.kanylbullen.tung.timer.RestAlerts.restOver] is).
+     */
+    private val onRestOver: (workoutId: String, endsAtMillis: Long) -> Unit = { _, _ -> },
     private val decorate: (builder: NotificationCompat.Builder, workout: OngoingWorkout, open: PendingIntent) -> Unit = { _, _, _ -> },
 ) {
     private val context: Context = context.applicationContext ?: context
@@ -144,6 +150,12 @@ class OngoingWorkoutNotifier(
      */
     fun showNow(workout: OngoingWorkout?) = show(workout)
 
+    /** Alerts only while the post that scheduled it is still the one on show: a skipped, replaced or ended rest stays quiet. */
+    @Synchronized
+    private fun restOverIfCurrent(at: Long, workoutId: String, endsAtMillis: Long) {
+        if (at == generation && job?.isActive == true) onRestOver(workoutId, endsAtMillis)
+    }
+
     /** A timer's re-post of [workout]: nothing when a post came after the one that set the timer. */
     @Synchronized
     private fun repost(at: Long, workout: OngoingWorkout) {
@@ -183,6 +195,7 @@ class OngoingWorkoutNotifier(
         if (restEndsAt != null) {
             restEnd = scope.launch {
                 delay(restEndsAt - now)
+                restOverIfCurrent(current, workout.workoutId, restEndsAt)
                 repost(current, workout)
             }
         }
