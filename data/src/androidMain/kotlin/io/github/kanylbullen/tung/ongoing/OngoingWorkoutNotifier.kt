@@ -150,14 +150,14 @@ class OngoingWorkoutNotifier(
      */
     fun showNow(workout: OngoingWorkout?) = show(workout)
 
-    /** A timer's re-post of [workout]: nothing when a post came after the one that set the timer. */
-    @Synchronized
     /** Alerts only while the post that scheduled it is still the one on show: a skipped, replaced or ended rest stays quiet. */
     @Synchronized
     private fun restOverIfCurrent(at: Long, workoutId: String, endsAtMillis: Long) {
         if (at == generation && job?.isActive == true) onRestOver(workoutId, endsAtMillis)
     }
 
+    /** A timer's re-post of [workout]: nothing when a post came after the one that set the timer. */
+    @Synchronized
     private fun repost(at: Long, workout: OngoingWorkout) {
         if (at == generation) show(workout)
     }
