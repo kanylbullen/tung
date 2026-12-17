@@ -2,6 +2,7 @@ package io.github.kanylbullen.tung.timer
 
 import io.github.kanylbullen.tung.core.RestTimer
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Where the active workout keeps its rest timer between processes, and what
@@ -18,6 +19,12 @@ interface RestTimerStore {
 
     /** The timer stored for [workoutId], or null if none is (or it belongs to another workout). */
     suspend fun stored(workoutId: String): RestTimer?
+
+    /**
+     * The timer stored for [workoutId] as it changes, starting with now; null while none is. Another
+     * device's rest (a watch's, issue #215) arrives here, so the workout screen can follow it.
+     */
+    fun observe(workoutId: String): Flow<RestTimer?> = emptyFlow()
 
     /** Makes [timer] the rest timer of [workoutId], or clears it for null, with the alarm that ends it. */
     suspend fun set(workoutId: String, timer: RestTimer?)

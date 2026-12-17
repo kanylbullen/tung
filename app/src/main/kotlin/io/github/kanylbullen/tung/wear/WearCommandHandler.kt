@@ -66,7 +66,7 @@ class WearCommandHandler(
     /** True when [command] changed something. */
     suspend fun apply(command: WatchCommand): Boolean {
         val changed = applyOnce(command)
-        val training = command !is WatchCommand.SelectSet && command !is WatchCommand.SkipRest && command !is WatchCommand.AddRest30
+        val training = command !is WatchCommand.SelectSet && command !is WatchCommand.SkipRest && command !is WatchCommand.AddRest30 && command !is WatchCommand.SetRest
         if (changed && training) onChanged()
         return changed
     }
@@ -101,6 +101,15 @@ class WearCommandHandler(
                 val workout = active() ?: return@withLock false
                 val timer = restTimer.stored(workout.id) ?: return@withLock false
                 restTimer.set(workout.id, timer.plus(clock()))
+                true
+            }
+            is WatchCommand.SetRest -> {
+                // A standalone watch's rest (#215), only for the workout this phone has in progress.
+                val workout = active() ?: return@withLock false
+                if (workout.id != command.workoutId) return@withLock false
+                val timer = command.rest?.toRestTimer()?.takeIf { it.isRunningAt(clock()) }
+                if (restTimer.stored(workout.id) == timer) return@withLock false
+                restTimer.set(workout.id, timer)
                 true
             }
         }

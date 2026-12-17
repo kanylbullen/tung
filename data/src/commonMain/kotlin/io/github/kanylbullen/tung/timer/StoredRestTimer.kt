@@ -11,6 +11,7 @@ import io.github.kanylbullen.tung.core.DEFAULT_REST_SECONDS
 import io.github.kanylbullen.tung.core.MAX_REST_SECONDS
 import io.github.kanylbullen.tung.core.RestTimer
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -32,8 +33,13 @@ class StoredRestTimer(private val settings: DataStore<Preferences>) {
     }
 
     /** The timer stored for [workoutId], or null if none is (or it belongs to another workout). */
-    suspend fun stored(workoutId: String): RestTimer? {
-        val prefs = settings.data.first()
+    suspend fun stored(workoutId: String): RestTimer? = timerOf(settings.data.first(), workoutId)
+
+    /** [stored] as it changes, starting with now; an unchanged value is not repeated. */
+    fun observe(workoutId: String): Flow<RestTimer?> =
+        settings.data.map { timerOf(it, workoutId) }.distinctUntilChanged()
+
+    private fun timerOf(prefs: Preferences, workoutId: String): RestTimer? {
         if (prefs[WORKOUT_ID] != workoutId) return null
         val endsAt = prefs[ENDS_AT] ?: return null
         return RestTimer(endsAtMillis = endsAt, durationMillis = prefs[DURATION] ?: 0L)

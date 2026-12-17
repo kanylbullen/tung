@@ -69,6 +69,8 @@ class LocalWatchCommands(
                 restTimer.set(workout.id, timer.plus(clock()))
                 true
             }
+            // Meant for the phone; a watch that runs its own log has nobody to tell.
+            is WatchCommand.SetRest -> false
         }
     }
 

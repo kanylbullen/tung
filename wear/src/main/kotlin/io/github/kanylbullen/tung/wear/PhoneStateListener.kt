@@ -44,6 +44,8 @@ class PhoneStateHandler(
     private val localWorkoutId: suspend () -> String?,
     private val show: (OngoingWorkout?) -> Unit,
     private val syncSoon: suspend (phoneWorkoutId: String?) -> Unit,
+    /** The phone's rest for the watch's own workout, so both buzz (issue #215); nothing by default. */
+    private val followRest: suspend (WatchWorkoutState?) -> Unit = {},
 ) {
     /** [state] is the phone's latest, null when its DataItem is gone. */
     suspend fun handle(state: WatchWorkoutState?) {
@@ -52,6 +54,7 @@ class PhoneStateHandler(
             WatchMode.STANDALONE -> {
                 val phoneWorkoutId = state?.workoutId
                 if (phoneWorkoutId != localWorkoutId()) syncSoon(phoneWorkoutId)
+                followRest(state)
             }
         }
     }
@@ -62,6 +65,7 @@ class PhoneStateHandler(
             localWorkoutId = { app.container.workoutRepository.observeActiveWorkout().first()?.id },
             show = app.ongoing::showNow,
             syncSoon = { PhoneWorkoutSyncWorker.enqueue(app, it) },
+            followRest = app.phoneRest::follow,
         )
     }
 }
@@ -141,6 +145,8 @@ class PhoneWorkoutSyncWorker(context: Context, params: WorkerParameters) : Corou
         val app = applicationContext as? TungWearApp ?: return Result.success()
         val result = app.container.syncClient.syncOnce()
         app.ongoing.refresh()
+        // The workout may just have arrived: the phone's rest for it was ignored until now.
+        app.phoneRest.followAgain()
         val local = app.container.workoutRepository.observeActiveWorkout().first()?.id
         return when (phoneSyncNext(result, inputData.getString(KEY_PHONE_WORKOUT_ID), local, runAttemptCount)) {
             PhoneSyncNext.RETRY -> Result.retry()

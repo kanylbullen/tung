@@ -100,6 +100,9 @@ class ActiveWorkoutViewModel(
     private val rest = MutableStateFlow(restoredRest()?.takeIf { it.isRunningAt(clock()) })
     private val lastTouched = MutableStateFlow(savedState.get<String>(KEY_TOUCHED))
 
+    /** When this screen last wrote the rest to the store; see the collector of [RestTimerStore.observe]. */
+    private var lastRestWriteAt = Long.MIN_VALUE / 2
+
     /** The set the user made current by tapping a header or a set number; kept like [lastTouched]. */
     private val selected = MutableStateFlow(savedState.get<String>(KEY_SELECTED))
     private val scroll = MutableStateFlow<ScrollRequest?>(null)
@@ -183,7 +186,21 @@ class ActiveWorkoutViewModel(
     init {
         viewModelScope.launch {
             // Every change after the first value goes to DataStore and the alarm, in order.
-            rest.drop(1).collect { restTimer.set(workoutId, it) }
+            rest.drop(1).collect {
+                lastRestWriteAt = clock()
+                restTimer.set(workoutId, it)
+                lastRestWriteAt = clock()
+            }
+        }
+        viewModelScope.launch {
+            // A rest changed elsewhere (a standalone watch's skip, +30 s or new rest, issue #215) reaches
+            // the store, and so this screen. This screen's own writes echo back through the same store,
+            // possibly after a newer value was set here, so for a moment after one nothing is taken over.
+            restTimer.observe(workoutId).drop(1).collect { stored ->
+                if (clock() - lastRestWriteAt < OWN_REST_WRITE_QUIET_MILLIS) return@collect
+                val running = stored?.takeIf { it.isRunningAt(clock()) }
+                if (running != rest.value) setRest(running)
+            }
         }
         viewModelScope.launch {
             // No saved state (the app was started anew): fall back to what DataStore kept.
@@ -550,6 +567,9 @@ class ActiveWorkoutViewModel(
     private companion object {
         /** How many routines an empty workout offers. */
         const val ROUTINE_CHOICES = 5
+
+        /** After this screen wrote the rest, the store's changes in this time are its own echo, not another device's. */
+        const val OWN_REST_WRITE_QUIET_MILLIS = 1_000L
         const val KEY_ENDS_AT = "rest_ends_at"
         const val KEY_DURATION = "rest_duration"
         const val KEY_TOUCHED = "last_touched_exercise"

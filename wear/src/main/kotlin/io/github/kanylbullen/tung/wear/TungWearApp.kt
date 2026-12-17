@@ -19,7 +19,12 @@ import io.github.kanylbullen.tung.data.TungContainer
 import io.github.kanylbullen.tung.data.TungHost
 import io.github.kanylbullen.tung.sync.runForegroundSync
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +55,15 @@ class TungWearApp : Application(), Configuration.Provider, TungHost {
     /** The Ongoing Activity of the workout in progress, in both modes ([WatchOngoingActivity]). */
     internal val ongoing: WatchOngoingActivity by lazy {
         WatchOngoingActivity(this, container, local = { localBackend }, phone = { PhoneLink(this) })
+    }
+
+    /** The phone's rest, followed whenever its state changes ([PhoneStateHandler]) so both devices buzz (issue #215). */
+    val phoneRest: PhoneRestFollower by lazy {
+        PhoneRestFollower(
+            localWorkoutId = { container.workoutRepository.observeActiveWorkout().first()?.id },
+            localRest = container.restTimer::stored,
+            setRest = container.restTimer::set,
+        )
     }
 
     private var startedActivities = 0
@@ -102,6 +116,9 @@ class TungWearApp : Application(), Configuration.Provider, TungHost {
                         launch { followPhoneDefaultRest(states, container.restTimer::setDefaultSeconds) }
                         // The weight unit too, the same way.
                         launch { followPhoneWeightUnit(states, container.weightUnitSettings::set) }
+                        // The phone's rest in the watch's own workout, and the watch's own rest to the phone (#215).
+                        launch { states.collect { phoneRest.follow(it) } }
+                        launch { shareOwnRest(this@TungWearApp) }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -118,3 +135,22 @@ class TungWearApp : Application(), Configuration.Provider, TungHost {
 }
 
 private const val TAG = "TungWearApp"
+
+/** A standalone watch sends changes of its own rest to the phone ([shareRestWithPhone]); a watch in companion mode has none. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun shareOwnRest(app: TungWearApp) {
+    val container = app.container
+    val link = PhoneLink(app)
+    val own = container.workoutRepository.observeActiveWorkout().flatMapLatest { workout ->
+        if (workout == null) {
+            flowOf(null)
+        } else {
+            container.settings.data.map { workout.id to container.restTimer.stored(workout.id) }
+        }
+    }
+    shareRestWithPhone(
+        localRest = own.filter { container.syncAccount.isSignedIn() },
+        phoneRest = app.phoneRest::phoneRest,
+        send = link::send,
+    )
+}
