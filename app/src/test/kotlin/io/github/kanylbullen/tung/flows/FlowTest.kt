@@ -162,11 +162,11 @@ abstract class FlowTest {
     }
 
     /**
-     * The Log set button while a rest runs (issue #201): "Rest 1:30 · next: …".
+     * The Log set button while a rest runs (issue #201): "Rest 1:30".
      * Matched by the string's own beginning, so it holds in every language.
      */
     protected fun restButton(): SemanticsMatcher =
-        hasText(str(Res.string.workout_rest_next, "\u0001", "").substringBefore("\u0001"), substring = true) and hasClickAction()
+        hasText(str(Res.string.workout_rest, "\u0001").substringBefore("\u0001"), substring = true) and hasClickAction()
 
     /** Ends the running rest with the button's first tap, as someone between sets would before the next. */
     protected fun endRestFromButton() {
