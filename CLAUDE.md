@@ -1681,11 +1681,28 @@ nothing changed, with the phone's server URL in it.
 **Limitations.** The publisher only runs while the phone app's process does;
 the DataItem keeps the last state when Android kills it, and the service
 restarts the process for the next command. The phone's workout screen does
-not see a companion watch's selection or rest. The phone's
+not see a companion watch's selection (its rest it does: see "One rest on both devices"). The phone's
 `WearCommandHandler` still writes through the repositories' wrappers rather
 than a `CommandExecutor` of its own (its rules are the same `CommandRules`;
 an executor built with `StartedBy.WATCH` would replace it, a follow-up). The watch asks for the notification permission once, the first time a
 workout is on screen (Wear OS 4+), for its Ongoing Activity and "Rest over".
+
+**One rest on both devices** (issue #215). A rest is two numbers, so a phone and a watch share
+one the same way in both modes: each keeps its own stored rest and alarm (so both buzz at the
+end) and the numbers travel; **the owner is whoever changed it last**. Companion mode already
+was so (the phone's state carries `rest`, `SkipRest`/`AddRest30` go to the phone); what was
+missing is that the phone's workout screen follows a change made by someone else:
+`ActiveWorkoutViewModel` collects `RestTimerStore.observe(workoutId)` and takes over a running
+rest that differs, except for a second after its own write (its writes echo back through the
+same store, possibly after a newer value was set). **Standalone mode** (both devices have the
+workout through the server): the watch follows the rest in the phone's state
+(`PhoneRestFollower`, from `PhoneStateHandler`, so with the app closed too; core's pure
+`followPhoneRest`, only for the workout the watch has in progress, and taken again after
+`PhoneWorkoutSyncWorker` brought the workout), and sends every change of its own rest to the
+phone as the additive `WatchCommand.SetRest(workoutId, rest?)` (`shareRestWithPhone`, core's
+`restToSend`; not when the phone already has that rest, which is what stops an echo; the
+phone's `WearCommandHandler` keeps it only for its workout in progress). An older phone drops
+the command. `RestShareTest` (core and wear).
 
 **Add exercise** (both modes). The finish page, and an empty workout's only
 exercise page, have "Add exercise" when `WatchWorkoutState.addable` is not
