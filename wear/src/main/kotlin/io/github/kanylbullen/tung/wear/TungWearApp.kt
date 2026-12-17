@@ -1,5 +1,8 @@
 package io.github.kanylbullen.tung.wear
 
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.coroutineScope
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
@@ -94,7 +97,12 @@ class TungWearApp : Application(), Configuration.Provider, TungHost {
         process.lifecycleScope.launch {
             process.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
-                    followPhoneDefaultRest(PhoneLink(this@TungWearApp).states(), container.restTimer::setDefaultSeconds)
+                    coroutineScope {
+                        val states = PhoneLink(this@TungWearApp).states().shareIn(this, SharingStarted.WhileSubscribed(), replay = 1)
+                        launch { followPhoneDefaultRest(states, container.restTimer::setDefaultSeconds) }
+                        // The weight unit too, the same way.
+                        launch { followPhoneWeightUnit(states, container.weightUnitSettings::set) }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

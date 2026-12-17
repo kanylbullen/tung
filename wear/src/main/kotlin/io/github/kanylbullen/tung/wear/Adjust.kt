@@ -1,7 +1,8 @@
 package io.github.kanylbullen.tung.wear
 
 import io.github.kanylbullen.tung.core.MAX_REPS
-import io.github.kanylbullen.tung.core.MAX_WEIGHT_KG
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.core.maxWeightIn
 import io.github.kanylbullen.tung.core.RulerScale
 import io.github.kanylbullen.tung.core.WEIGHT_RULER
 import io.github.kanylbullen.tung.core.stepReps
@@ -19,10 +20,10 @@ enum class AdjustField {
      * [steps] presses of −/+ (or bezel clicks) from [value]: the local step of
      * the exercise's weight ruler [scale] for weight (1 kg below 30, 2.5 kg
      * from 30 up; a dumbbell's 0.5 kg below 20), one rep for reps; kept
-     * within the phone's limits.
+     * within the phone's limits. A weight is in [unit], on [scale] in it.
      */
-    fun step(value: Double, steps: Int, scale: RulerScale = WEIGHT_RULER): Double = when (this) {
-        Weight -> stepWeight(value, steps, scale)
+    fun step(value: Double, steps: Int, scale: RulerScale = WEIGHT_RULER, unit: WeightUnit = WeightUnit.KG): Double = when (this) {
+        Weight -> stepWeight(value, steps, scale, unit)
         Reps -> stepReps(value.roundToInt(), steps).toDouble()
     }
 
@@ -40,8 +41,8 @@ enum class AdjustField {
 
     fun canStepDown(value: Double): Boolean = value > 0.0
 
-    fun canStepUp(value: Double): Boolean = when (this) {
-        Weight -> value < MAX_WEIGHT_KG
+    fun canStepUp(value: Double, unit: WeightUnit = WeightUnit.KG): Boolean = when (this) {
+        Weight -> value < maxWeightIn(unit)
         Reps -> value < MAX_REPS
     }
 }

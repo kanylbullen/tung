@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.wear.ui
 
+import io.github.kanylbullen.tung.core.WeightUnit
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,10 +49,19 @@ import kotlin.math.roundToInt
  * Weight or reps for one set. The bezel or crown steps the value (the local
  * step of [weightScale], the exercise's weight ruler, or one rep) with a tick
  * of haptics per step; −/+ do the same. Done sends it to the phone; a swipe back leaves it unchanged.
+ * A weight is in [unit] throughout ([initial], the steps, what [onDone] gets); the caller converts.
  */
 @Composable
-fun AdjustScreen(field: AdjustField, initial: Double, weightScale: RulerScale = WEIGHT_RULER, onDone: (Double) -> Unit) {
-    var value by rememberSaveable { mutableDoubleStateOf(initial) }
+fun AdjustScreen(
+    field: AdjustField,
+    initial: Double,
+    weightScale: RulerScale = WEIGHT_RULER,
+    unit: WeightUnit = WeightUnit.KG,
+    onDone: (Double) -> Unit,
+) {
+    // Keyed on the unit: if the phone switches it while the screen is open, the value starts again
+    // in the new unit rather than being read in it.
+    var value by rememberSaveable(unit) { mutableDoubleStateOf(initial) }
     val stepper = remember { RotaryStepper() }
     val view = LocalView.current
     val focusRequester = remember { FocusRequester() }
@@ -61,7 +71,7 @@ fun AdjustScreen(field: AdjustField, initial: Double, weightScale: RulerScale = 
     val valueSize = with(LocalDensity.current) { (diameter * 0.15f).toSp() }
 
     fun step(steps: Int) {
-        val next = field.step(value, steps, weightScale)
+        val next = field.step(value, steps, weightScale, unit)
         if (next != value) {
             value = next
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -87,11 +97,11 @@ fun AdjustScreen(field: AdjustField, initial: Double, weightScale: RulerScale = 
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(diameter * 0.02f)) {
                 val minusDescription = when (field) {
-                    AdjustField.Weight -> stepDescription(R.plurals.input_minus_weight, field.stepBelow(value, weightScale))
+                    AdjustField.Weight -> stepDescription(if (unit == WeightUnit.LB) R.plurals.input_minus_weight_lb else R.plurals.input_minus_weight, field.stepBelow(value, weightScale))
                     AdjustField.Reps -> stringResource(R.string.input_minus_reps)
                 }
                 val plusDescription = when (field) {
-                    AdjustField.Weight -> stepDescription(R.plurals.input_plus_weight, field.stepAbove(value, weightScale))
+                    AdjustField.Weight -> stepDescription(if (unit == WeightUnit.LB) R.plurals.input_plus_weight_lb else R.plurals.input_plus_weight, field.stepAbove(value, weightScale))
                     AdjustField.Reps -> stringResource(R.string.input_plus_reps)
                 }
                 Button(
@@ -101,19 +111,25 @@ fun AdjustScreen(field: AdjustField, initial: Double, weightScale: RulerScale = 
                     modifier = Modifier.size(button).semantics { contentDescription = minusDescription },
                 ) { Text(stringResource(R.string.input_minus), style = numberStyle(24.sp)) }
                 Text(
-                    text = if (field == AdjustField.Weight) localWeight(value) else value.roundToInt().toString(),
+                    text = if (field == AdjustField.Weight) localNumber(value) else value.roundToInt().toString(),
                     style = numberStyle(valueSize),
                     maxLines = 1,
                 )
                 Button(
                     onClick = { step(1) },
-                    enabled = field.canStepUp(value),
+                    enabled = field.canStepUp(value, unit),
                     colors = ButtonDefaults.secondaryButtonColors(),
                     modifier = Modifier.size(button).semantics { contentDescription = plusDescription },
                 ) { Text(stringResource(R.string.input_plus), style = numberStyle(24.sp)) }
             }
             Text(
-                text = stringResource(if (field == AdjustField.Weight) R.string.unit_kg else R.string.unit_reps),
+                text = stringResource(
+                    when {
+                        field == AdjustField.Reps -> R.string.unit_reps
+                        unit == WeightUnit.LB -> R.string.unit_lb
+                        else -> R.string.unit_kg
+                    },
+                ),
                 color = TungColors.muted,
                 style = MaterialTheme.typography.caption1,
             )
@@ -129,9 +145,9 @@ fun AdjustScreen(field: AdjustField, initial: Double, weightScale: RulerScale = 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
 
-/** "Increase by 2.5 kilos": the step at the current value, as on the phone. */
+/** "Increase by 2.5 kilos", "Increase by 5 pounds": the step at the current value, as on the phone. */
 @Composable
 private fun stepDescription(plurals: Int, step: Double): String {
-    val text = localWeight(step)
+    val text = localNumber(step)
     return pluralStringResource(plurals, if (step == 1.0) 1 else 2, text)
 }

@@ -346,7 +346,7 @@ app's `AndroidPlatform`:
 |---|---|---|---|
 | Account | `settings/account` | "Signed in as …" / "Not signed in" | `AccountScreen` + `AccountViewModel`: the server (default, see "Sync", "Account"), sign-in, sync status, Sync now, Sign out, "Change password…" (only with a password), "Sign out other devices…" and "Delete account…" (see "Server", "Account deletion" and "Sessions") |
 | Devices | `settings/devices` | the push transport, or "Link a watch once signed in" | `DevicesScreen` + `DevicesViewModel`: "Link a watch" and push (needs an account; signed out, a hint and "Go to Account") |
-| Training | `settings/training` | "Default rest 1:30 · kg" | `TrainingScreen`: the default rest (−/+ 30 s, 0–300 s), the unit (kg), and "My equipment" (`EquipmentSection`, issue #65) |
+| Training | `settings/training` | "Default rest 1:30 · kg" | `TrainingScreen`: the default rest (−/+ 30 s, 0–300 s), "My equipment" (`EquipmentSection`, issue #65), and the weight unit, kilograms or pounds (see "Weight unit") |
 | Assistant | `settings/assistant` | the model, or "Not set up" | `AiSection` |
 | Health Connect | `settings/health` | "Writing workouts", "Off", … | `HealthConnectSection` |
 | Data | `settings/data` | "Last import 21 Oct" | `ImportSection` (import's `onDone` pops back here): import, "Undo last import", "Delete routines from the last import (N)" |
@@ -356,6 +356,75 @@ app's `AndroidPlatform`:
 A section's own composable keeps its logic and has no title of its own: the
 page's top bar names it. Flow tests go in through `openSettingsGroup`,
 `useServer` and `leaveSettings` (`FlowTest`).
+
+### Weight unit
+
+Settings → Training chooses **kilograms or pounds**. It is a display choice
+and nothing else: **every weight is stored, synced, sent to the server and
+passed in commands and MCP in kilograms**, whatever the unit, so no schema,
+protocol or server change came with it, and two devices may show different
+units of the same log. The choice is `WeightUnitSettings` (data,
+`weight_unit` in the `settings` DataStore, kilograms stored as no key,
+`container.weightUnitSettings`), **not synced**, like the other Training
+settings, and kept across sign-outs and an account switch's wipe.
+
+- **core, `WeightUnit.kt`** (pure, `WeightUnitTest`): `WeightUnit` (`KG`,
+  `LB`, `key`, `fromKey`: unknown is kilograms), `KG_PER_LB` (0.45359237,
+  exact), `kgToUnit`, `unitToKg`, `weightInUnit`, `formatWeightIn` (to
+  hundredths: 100 kg is "220,46" lb), `maxWeightIn` (999 kg is 2 202.42 lb, rounded up so 999 kg's "2202,42" is
+  accepted, the kilos then clamped to 999)
+  and `parseWeightToKg(text, unit, currentKg)`. **A weight typed in pounds is
+  kept to a millionth of a kilo** (`unitToKg`; a kilo weight is typed to a
+  hundredth), so it reads back exactly as typed: 225 lb is 102.058283 kg and
+  shows "225", never "225,01". **Confirming a sheet unchanged keeps the
+  stored kilos** (`parseWeightToKg` with `currentKg`): 82.5 kg reads
+  "181,88" lb, and saving that unchanged must not write 82.4993.
+  `parseWeight(text, unit)` and `stepWeight(value, steps, scale, unit)` take
+  the unit for their limits; the value they handle stays in it.
+- **The scales in pounds** (`Ruler.kt`): `LB_WEIGHT_RULER`, 2.5 lb to 50
+  (labelled every 10), then 5 lb (a 2.5 lb plate a side, labelled every 25)
+  to 1 100 lb; `LB_DUMBBELL_WEIGHT_RULER`, 1 lb to 20, then as the other. A
+  tap jumps to the nearest 10 lb. `weightRulerFor(equipment, unit)` picks.
+- **ui:** `TungNavRoot` provides `LocalWeightUnit` (ui's `common/Labels.kt`)
+  from the setting, and every screen reads it: `localWeight(kg)` and
+  `localVolume(kg)` are composable and convert (`localWeight(kg, unit)` and
+  `localVolume(kg, unit)` where there is no composition; `localWholeNumber` is
+  the platform's whole-number format, the old `localVolume`). **Strings that
+  name the unit come in pairs**: each kilo string has an `_lb` twin
+  (`detail_set_line_lb`, `input_field_weight_lb`, `progress_e1rm_value_lb`,
+  …; `workout_unit_lb`, `progress_lb`, `volume_lb`), picked with
+  `byUnit(kg, lb)`, and `weightUnitSymbol()` is "kg" or "lb"; a new string
+  with a unit in it needs its twin, in both languages. **The sheet works in
+  the shown unit**: `weightSpec` takes the text and the ruler in it, steps
+  and labels with `sheetWeight` (never `localWeight`, which would convert a
+  second time), and the confirm turns the text into kilos with
+  `parseWeightToKg`. **The charts work in the shown unit too**
+  (`chartPoints(…, unit)`, the weekly bars, the sparklines), so the axes'
+  ticks are round numbers of it; `metricNumber` writes a value already
+  converted, `metricText(metric, kg)` converts first, and `chartSummary`
+  takes converted values.
+- **The ongoing notification** writes the Live Update chip in the unit
+  (`OngoingWorkout.weightUnit`, from `ongoingWorkouts(weightUnit = …)`).
+- **The watch** shows and steps in the phone's unit: the phone publishes it
+  as `WatchWorkoutState.weightUnit` (additive, null for kilograms;
+  `WatchStateSource(weightUnit = …)`), and a standalone watch stores it as
+  its own (`followPhoneWeightUnit`, next to `followPhoneDefaultRest` in
+  `TungWearApp`), since it has no screen for it; its own state carries that
+  copy. `WatchApp` provides wear's `LocalWeightUnit` from the state;
+  `AdjustScreen` works in the unit (`weightInUnit`, `weightScaleIn(unit)`,
+  `AdjustField.step(…, unit)`) and `WatchApp` sends kilos, only for a
+  change.
+- **Voice** understands "pounds", "lbs", "lb" and "pund" in either app
+  unit, and a weight said without a unit is in the app's
+  (`parseUtterance(text, language, unit)`, see "Voice"); intents are always in
+  kilos.
+- **Not in pounds yet:** the web app (its own strings and settings; a
+  follow-up issue) and the assistant, whose prompts and answers stay in
+  `weight_kg` (`AiPrompt.kt`), which the app shows converted.
+- **Tests:** core's `WeightUnitTest` and `VoiceGrammarPoundsTest`, data's
+  `OngoingWorkoutTest` (the chip in pounds), and `WeightUnitFlowTest`
+  (choosing pounds, a set typed in pounds stored in kilos and stepped by
+  5 lb, an unchanged sheet keeping 82.5 kg).
 
 ### Routines
 
@@ -1541,7 +1610,9 @@ and WorkManager `Configuration.Provider`). Install and pairing: `wear/README.md`
   as `WatchWorkoutState.defaultRestSeconds`, and while the watch app is on
   screen `followPhoneDefaultRest` (`TungWearApp`) stores it as the watch's
   own, since the setting is not synced and the watch has no screen for it.
-  A watch with no paired phone keeps its own value (90 s).
+  A watch with no paired phone keeps its own value (90 s). **The weight
+  unit** goes the same way (`WatchWorkoutState.weightUnit`,
+  `followPhoneWeightUnit`; see "Weight unit").
 
 **Linking** (no password on the wrist): Settings, from the start screen
 (`ui/SettingsScreen.kt`, `AccountViewModel`), shows the account, "Sync now"
@@ -1724,7 +1795,8 @@ Issue #34; the design is `docs/architecture.md`, "The ongoing workout and push".
   stay as they are, and the system shows it at the top of the shade and the
   lock screen and as a chip in the status bar. The chip's text is the current
   set's numbers, `OngoingWorkout.chipText` ("80×8": `ongoing_chip_set` over
-  `logSetWeightKg` and `logSetReps`, the weight as `formatWeight` writes it,
+  `logSetWeightKg` and `logSetReps`, the weight as `formatWeightIn` writes it
+  in the device's unit (`OngoingWorkout.weightUnit`, "Weight unit"),
   no spaces because the chip is 96 dp and shows a text whole only under seven
   characters: "100×10" fits, "22,5×12" is cut to what fits), and nothing when
   that set has no reps or every set is ticked (the chip then shows the icon).
@@ -2219,7 +2291,7 @@ lacks the language offline; see "Speech" below). The grammar is tried first and 
 fallback, and only on a tap.
 
 - **Grammar in core, `core/.../core/voice/`** (pure, tested):
-  `parseUtterance(text, VoiceLanguage)` → `VoiceIntent`: `SetWeightAndReps`,
+  `parseUtterance(text, VoiceLanguage, WeightUnit)` → `VoiceIntent`: `SetWeightAndReps`,
   `AdjustWeight(deltaKg)`, `AdjustReps(delta)`, `SameAgain`, `Next`, `AddSet`,
   `Done`, `Finish`, `Rest`, `Unknown(text)`. `VoiceLanguage.of(tag)` from the
   app's locale; each language has its own words (`VoiceGrammar.kt`), and the
@@ -2229,11 +2301,19 @@ fallback, and only on a tap.
   One number needs a unit ("80 kilo", "8 reps") or a half ("82,5" is a
   weight); a bare "80" is `Unknown`. Two numbers are weight then reps ("80 8",
   "80 kg 8", "80 x 8"), or reps then weight when both carry their unit.
-  "plus/minus/upp/ner/up/down/add" + a number is kilos unless it says reps.
+  "plus/minus/upp/ner/up/down/add" + a number is a weight in the app's unit
+  unless it says reps, kilos or pounds.
   **Never guess:** number words written apart are tried both joined and not
   ("åttio åtta", "one hundred twenty-five"), and an utterance with more than
   one reading is `Unknown` ("one hundred twenty-five reps" is also 100 × 25).
-  Weights 0–999 in steps of 0.5, reps 0–999, else `Unknown`.
+  Weights 0–999 kg in steps of 0.5 of the unit spoken, reps 0–999, else
+  `Unknown`. **Pounds:** "pounds", "pound", "lbs", "lb" (Swedish "pund",
+  "lb", "lbs") make a weight in pounds in either app unit, "kilo" one in
+  kilos, and a weight with no unit ("vikt 80", a bare half, the plus/minus
+  forms) is in the app's unit (the third argument; "Weight unit"). Every
+  weight in an intent is converted to kilos (`unitToKg`), and the screen
+  adds an adjustment to the stored kilos to a millionth, so "plus five" in
+  pounds reads back as 5 lb more. `VoiceGrammarPoundsTest`.
   `VoiceGrammarTest` is the table (over 100 utterances) and checks every
   spoken number 0–200 in both languages; a new phrase goes in the table.
 - **Speech:** `SpeechInput.listenOnce(languageTag)` (the `ui/` module's `voice/`) is a Flow of
@@ -3122,7 +3202,8 @@ every 5). **A dumbbell exercise has half kilos** (issue #250): its scale,
 `DUMBBELL_WEIGHT_RULER`, has a tick every 0.5 kg up to
 `DUMBBELL_HALF_KILOS_UP_TO` (20 kg), then goes on as the weight ruler (1 kg
 to 30, 2.5 kg to 500), with the same labels and the same 10 kg tap. Core's
-`weightRulerFor(equipment)` picks the scale from `Exercise.equipment`, and
+`weightRulerFor(equipment, unit)` picks the scale from `Exercise.equipment`
+(in pounds `LB_WEIGHT_RULER` or `LB_DUMBBELL_WEIGHT_RULER`, see "Weight unit"), and
 the phone's sheet (`ActiveExerciseUi.equipment`), the watch's adjust screen
 (`WatchExercise.equipment`, additive: an older phone leaves it out and the
 watch steps as before) and the web's sheet (`ExerciseView.equipment`) all

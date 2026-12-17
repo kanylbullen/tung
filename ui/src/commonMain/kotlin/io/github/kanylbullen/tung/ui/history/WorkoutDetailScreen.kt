@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.ui.history
 
+import io.github.kanylbullen.tung.ui.common.byUnit
 import org.jetbrains.compose.resources.stringResource
 import io.github.kanylbullen.tung.ui.resources.*
 import androidx.compose.foundation.layout.Box
@@ -131,7 +132,7 @@ fun WorkoutDetailScreen(
                 item(key = "stats") {
                     StatRow {
                         Stat(durationText(report.durationMillis), stringResource(Res.string.stat_duration), Modifier.weight(1f))
-                        Stat(localVolume(report.totalVolumeKg), stringResource(Res.string.stat_volume), Modifier.weight(1f))
+                        Stat(localVolume(report.totalVolumeKg), stringResource(byUnit(Res.string.stat_volume, Res.string.stat_volume_lb)), Modifier.weight(1f))
                     }
                 }
                 health?.let { line ->
@@ -162,7 +163,7 @@ fun WorkoutDetailScreen(
                                 modifier = Modifier.width(32.dp),
                             )
                             Text(
-                                stringResource(Res.string.detail_set_line, localWeight(set.weightKg), set.reps),
+                                stringResource(byUnit(Res.string.detail_set_line, Res.string.detail_set_line_lb), localWeight(set.weightKg), set.reps),
                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                 color = Tung.colors.text,
                             )

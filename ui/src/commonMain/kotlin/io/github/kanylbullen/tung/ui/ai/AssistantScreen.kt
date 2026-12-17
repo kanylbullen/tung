@@ -237,7 +237,7 @@ private fun WorkoutProposal(proposal: AiProposal.NextWorkout) {
     val noWeight = stringResource(Res.string.ai_set_from_last_time)
     proposal.exercises.forEach { e ->
         val sets = e.sets.map { set ->
-            val kg = set.weightKg?.let(::localWeight) ?: noWeight
+            val kg = set.weightKg?.let { localWeight(it) } ?: noWeight
             set.reps?.let { stringResource(Res.string.set_value, kg, it) } ?: kg
         }
         ExerciseLine(name(e.exercise), sets.joinToString(separator))

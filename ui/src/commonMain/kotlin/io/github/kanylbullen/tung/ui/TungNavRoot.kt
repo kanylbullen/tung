@@ -31,6 +31,9 @@ import io.github.kanylbullen.tung.ui.common.CompactTab
 import io.github.kanylbullen.tung.ui.common.CompactTabBar
 import io.github.kanylbullen.tung.ui.common.compactTabBar
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.ui.common.LocalWeightUnit
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -211,6 +214,20 @@ fun TungNavRoot(
     platform: AppPlatform,
     openWorkout: OpenWorkout? = null,
     onWorkoutOpened: () -> Unit = {},
+) {
+    // Every screen shows and takes weights in the unit chosen in Settings → Training.
+    val weightUnit by services.weightUnitSettings.unit.collectAsStateWithLifecycle(WeightUnit.KG)
+    CompositionLocalProvider(LocalWeightUnit provides weightUnit) {
+        TungNavContent(services, platform, openWorkout, onWorkoutOpened)
+    }
+}
+
+@Composable
+private fun TungNavContent(
+    services: TungServices,
+    platform: AppPlatform,
+    openWorkout: OpenWorkout?,
+    onWorkoutOpened: () -> Unit,
 ) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
@@ -613,7 +630,7 @@ private fun NavGraphBuilder.settingsGraph(
         DevicesScreen(vm, onBack = back, onOpenAccount = openAccount)
     }
     composable(SettingsGroup.TRAINING.route) {
-        val vm = viewModel { TrainingSettingsViewModel(services.restTimer) }
+        val vm = viewModel { TrainingSettingsViewModel(services.restTimer, services.weightUnitSettings) }
         val equipment = viewModel { EquipmentSectionViewModel(services.equipmentSettings) }
         TrainingScreen(vm, equipment, exactAlarms = platform.exactAlarms, onBack = back)
     }

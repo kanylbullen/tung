@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.ui.progress
 
+import io.github.kanylbullen.tung.ui.common.LocalWeightUnit
 import org.jetbrains.compose.resources.stringResource
 import io.github.kanylbullen.tung.ui.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +120,7 @@ internal fun ProgressChart(
     height: Dp,
     span: String = rangeLongLabel(range),
 ) {
-    val points = chartPoints(sessions, metric, range, today)
+    val points = chartPoints(sessions, metric, range, today, LocalWeightUnit.current)
     val summary = chartSummary(metric, span, points.map { it.y })
     if (points.size < 2) {
         // One node, like a drawn chart: the summary says why there is none.
@@ -135,7 +136,7 @@ internal fun ProgressChart(
         points = points,
         summary = summary,
         xLabel = { shortDate(LocalDate.fromEpochDays(it.toInt())) },
-        yLabel = { metricText(metric, it) },
+        yLabel = { metricNumber(metric, it) },
         modifier = Modifier.padding(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
         height = height,
     )

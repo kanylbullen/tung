@@ -197,7 +197,14 @@ class TungContainer(
     val ongoingWorkout: OngoingWorkoutNotifier by lazy {
         OngoingWorkoutNotifier(
             this.context,
-            ongoingWorkouts(this.context, workoutRepository, routineRepository, rest = restTimer::stored, restChanges = settings.data),
+            ongoingWorkouts(
+                this.context,
+                workoutRepository,
+                routineRepository,
+                rest = restTimer::stored,
+                restChanges = settings.data,
+                weightUnit = weightUnitSettings.unit,
+            ),
             appScope,
             liveUpdate = true,
             pauseAlarm = { PauseAlarm.set(this.context, it) },
@@ -219,6 +226,7 @@ class TungContainer(
 
     /** The compact trends' span and metric, shared by the Progress tab's rows and the sheet in a workout. Not synced. */
     override val progressSettings: ProgressSettings by lazy { ProgressSettings(settings) }
+    override val weightUnitSettings: WeightUnitSettings by lazy { WeightUnitSettings(settings) }
     /** The workouts this device started from "Log past workout" (CLAUDE.md, "Log set and rest timer"). */
     override val pastWorkouts: PastWorkoutSettings by lazy { PastWorkoutSettings(settings) }
 

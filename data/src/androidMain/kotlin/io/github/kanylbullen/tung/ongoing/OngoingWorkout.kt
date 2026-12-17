@@ -8,7 +8,8 @@ import io.github.kanylbullen.tung.core.RestTimer
 import io.github.kanylbullen.tung.core.StartedBy
 import io.github.kanylbullen.tung.core.StickyAction
 import io.github.kanylbullen.tung.core.currentSet
-import io.github.kanylbullen.tung.core.formatWeight
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.core.formatWeightIn
 import io.github.kanylbullen.tung.core.ongoingStatus
 import io.github.kanylbullen.tung.core.stickyAction
 import io.github.kanylbullen.tung.data.R
@@ -47,6 +48,7 @@ import java.text.DecimalFormatSymbols
  * @param lastInputAt the workout's last input (the latest `updatedAt` of its
  *   rows), or null when unknown: with none for an hour the notification says
  *   the workout is paused and stops counting (`core.pausedSince`, issue #261).
+ * @param weightUnit the unit the device shows weights in ([chipText]).
  */
 data class OngoingWorkout(
     val workoutId: String,
@@ -59,6 +61,7 @@ data class OngoingWorkout(
     val addSetWorkoutExerciseId: String? = null,
     val restEndsAt: Long? = null,
     val lastInputAt: Long? = null,
+    val weightUnit: WeightUnit = WeightUnit.KG,
 ) {
     /**
      * False when the current set has 0 reps: logging it would tick a set that
@@ -71,7 +74,8 @@ data class OngoingWorkout(
 /**
  * The text of the Live Update's chip in the status bar (Android 16; see
  * `OngoingWorkoutNotifier`): the current set's numbers, "80×8", the weight
- * as the app writes it ([formatWeight], the locale's decimal separator) and
+ * as the app writes it in [OngoingWorkout.weightUnit] ([formatWeightIn], the
+ * locale's decimal separator; "176,37×8" in pounds) and
  * no spaces, since the chip is 96 dp wide and shows a text whole only under
  * seven characters: "80×8" and "100×10" do, "22,5×12" and "102,5×10" are
  * cut to what fits. A bodyweight set is "0×12", as its row reads. Null when
@@ -83,7 +87,7 @@ fun OngoingWorkout.chipText(context: Context): String? {
     val weightKg = logSetWeightKg ?: return null
     val reps = logSetReps ?: return null
     if (reps <= 0) return null
-    val weight = formatWeight(weightKg, DecimalFormatSymbols.getInstance().decimalSeparator)
+    val weight = formatWeightIn(weightKg, weightUnit, DecimalFormatSymbols.getInstance().decimalSeparator)
     return context.getString(R.string.ongoing_chip_set, weight, reps)
 }
 
@@ -113,6 +117,8 @@ fun ongoingWorkouts(
     rest: suspend (workoutId: String) -> RestTimer? = { null },
     /** Emits whenever the stored rest may have changed (the settings DataStore's data). */
     restChanges: Flow<Any?> = flowOf(Unit),
+    /** The unit weights are shown in (`WeightUnitSettings`); kilograms by default. */
+    weightUnit: Flow<WeightUnit> = flowOf(WeightUnit.KG),
 ): Flow<OngoingWorkout?> {
     val appContext = context.applicationContext ?: context
     return workouts.observeActiveWorkout().flatMapLatest { workout ->
@@ -123,9 +129,10 @@ fun ongoingWorkouts(
                 workouts.observeExercises(workout.id),
                 routineTargets(routines, workout.routineId),
                 restChanges.map { rest(workout.id) },
-            ) { exercises, targets, timer ->
+                weightUnit,
+            ) { exercises, targets, timer, unit ->
                 ongoingWorkout(workout, exercises.sortedBy { it.workoutExercise.position }, targets) { it.exercise.displayName(appContext) }
-                    .copy(restEndsAt = timer?.endsAtMillis)
+                    .copy(restEndsAt = timer?.endsAtMillis, weightUnit = unit)
             }
         }
     }.distinctUntilChanged()

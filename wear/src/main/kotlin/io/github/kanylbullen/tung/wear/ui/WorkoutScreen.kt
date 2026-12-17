@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.wear.ui
 
+import io.github.kanylbullen.tung.core.WeightUnit
 import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
@@ -274,7 +275,7 @@ private fun ExercisePage(
 private fun BigSet(set: WatchSet, onAdjust: (AdjustField, String) -> Unit) {
     val weight = localWeight(set.weightKg)
     val reps = if (set.reps > 0) set.reps.toString() else stringResource(R.string.reps_empty)
-    val weightDescription = stringResource(R.string.edit_weight, weight)
+    val weightDescription = stringResource(if (LocalWeightUnit.current == WeightUnit.LB) R.string.edit_weight_lb else R.string.edit_weight, weight)
     val repsDescription = stringResource(R.string.edit_reps, reps)
     // Sized by the screen, not the font scale: "102.5 × 12" must stay on one line across the circle.
     val diameter = screenDiameter()

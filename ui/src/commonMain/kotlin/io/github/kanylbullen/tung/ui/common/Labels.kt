@@ -2,6 +2,7 @@ package io.github.kanylbullen.tung.ui.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -10,13 +11,17 @@ import io.github.kanylbullen.tung.core.Muscle
 import io.github.kanylbullen.tung.core.MuscleGroup
 import io.github.kanylbullen.tung.core.Equipment
 import io.github.kanylbullen.tung.core.daysAgo
-import io.github.kanylbullen.tung.core.formatWeight
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.core.formatWeightIn
+import io.github.kanylbullen.tung.core.kgToUnit
 import io.github.kanylbullen.tung.core.progress.dateOf
 import io.github.kanylbullen.tung.data.systemMillis
 import io.github.kanylbullen.tung.ui.resources.*
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
+import org.jetbrains.compose.resources.PluralStringResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -110,8 +115,40 @@ fun durationText(millis: Long): String {
     }
 }
 
-/** [kg] as the locale writes a weight: "82,5" in Swedish. */
-fun localWeight(kg: Double): String = formatWeight(kg, decimalSeparator())
+/**
+ * The unit every screen shows and takes weights in (Settings → Training),
+ * provided by `TungNavRoot` from `WeightUnitSettings`. Display only: the
+ * screens hand kilograms to the commands whatever it is.
+ */
+val LocalWeightUnit = compositionLocalOf { WeightUnit.KG }
+
+/** [kg] in [unit] as the locale writes a weight: "82,5" in Swedish. */
+fun localWeight(kg: Double, unit: WeightUnit): String = formatWeightIn(kg, unit, decimalSeparator())
+
+/** [kg] in the screens' unit ([LocalWeightUnit]) as the locale writes a weight. */
+@Composable
+fun localWeight(kg: Double): String = localWeight(kg, LocalWeightUnit.current)
+
+/** A volume of [kg] in [unit], whole, with the locale's grouping: 12 450. */
+fun localVolume(kg: Double, unit: WeightUnit): String = localWholeNumber(kgToUnit(kg, unit))
+
+/** A volume of [kg] in the screens' unit ([LocalWeightUnit]). */
+@Composable
+fun localVolume(kg: Double): String = localVolume(kg, LocalWeightUnit.current)
+
+/** [kg] when the screens show kilograms, [lb] when pounds: the strings that name the unit come in pairs. */
+@Composable
+fun byUnit(kg: StringResource, lb: StringResource): StringResource =
+    if (LocalWeightUnit.current == WeightUnit.LB) lb else kg
+
+/** [byUnit] for plurals. */
+@Composable
+fun byUnit(kg: PluralStringResource, lb: PluralStringResource): PluralStringResource =
+    if (LocalWeightUnit.current == WeightUnit.LB) lb else kg
+
+/** "kg" or "lb": the unit's symbol, after a number. */
+@Composable
+fun weightUnitSymbol(): String = stringResource(byUnit(Res.string.workout_unit_kg, Res.string.workout_unit_lb))
 
 /** "Monday" for the day [epochMillis] falls on in the device's zone, capitalised. */
 fun localWeekday(epochMillis: Long): String =

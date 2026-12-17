@@ -31,6 +31,7 @@ interface TungServices {
     val restTimer: RestTimerStore
     val equipmentSettings: EquipmentSettings
     val progressSettings: ProgressSettings
+    val weightUnitSettings: WeightUnitSettings
     val pastWorkouts: PastWorkoutSettings
     val syncAccount: SyncAccount
     val push: PushControl

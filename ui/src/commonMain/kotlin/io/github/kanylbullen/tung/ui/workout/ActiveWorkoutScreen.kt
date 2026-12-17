@@ -110,6 +110,12 @@ import io.github.kanylbullen.tung.core.isPastWorkout
 import io.github.kanylbullen.tung.core.pausedSince
 import io.github.kanylbullen.tung.core.parseReps
 import io.github.kanylbullen.tung.core.parseWeight
+import io.github.kanylbullen.tung.core.formatWeight
+import io.github.kanylbullen.tung.core.parseWeightToKg
+import io.github.kanylbullen.tung.ui.common.LocalWeightUnit
+import io.github.kanylbullen.tung.ui.common.byUnit
+import io.github.kanylbullen.tung.ui.common.decimalSeparator
+import io.github.kanylbullen.tung.ui.common.weightUnitSymbol
 import io.github.kanylbullen.tung.core.stepWeight
 import io.github.kanylbullen.tung.core.voice.VoiceLanguage
 import io.github.kanylbullen.tung.core.voice.parseUtterance
@@ -236,6 +242,7 @@ fun ActiveWorkoutScreen(
     // Swedish region is en-SE-u-fw-mon-…, which no recogniser has a language pack for.
     val languageTag = stringResource(Res.string.voice_language_tag)
     val language = VoiceLanguage.of(languageTag)
+    val weightUnit = LocalWeightUnit.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(voice, lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) voice.stop() }
@@ -246,7 +253,7 @@ fun ActiveWorkoutScreen(
         }
     }
     val handleUtterance: suspend (String) -> VoiceEcho = { text ->
-        val action = voiceAction(parseUtterance(text, language), vm.state.value)
+        val action = voiceAction(parseUtterance(text, language, weightUnit), vm.state.value)
         var echo = action.echo
         when (action) {
             is VoiceAction.Apply -> {
@@ -550,12 +557,14 @@ fun ActiveWorkoutScreen(
         } else {
             // Keyed on the target: the first-time flow goes straight from the weight sheet to the reps sheet.
             key(target) {
+                // The sheets work in the unit the screens show; the commands get kilograms.
+                val unit = LocalWeightUnit.current
                 val showApplyToAll = exercise.sets.any { it.id != set.id && !it.completed }
                 if (target.firstTime) {
                     var setCount by remember { mutableIntStateOf(FIRST_TIME_DEFAULT_SETS) }
                     NumberInputSheet(
                         spec = when (target.field) {
-                            Field.WEIGHT -> weightSpec(localWeight(set.weightKg), weightRulerFor(exercise.equipment))
+                            Field.WEIGHT -> weightSpec(localWeight(set.weightKg), weightRulerFor(exercise.equipment, LocalWeightUnit.current))
                             Field.REPS -> repsSpec(set.reps.toString())
                         },
                         showApplyToAll = showApplyToAll,
@@ -564,7 +573,7 @@ fun ActiveWorkoutScreen(
                             val weId = exercise.workoutExerciseId
                             editing = null
                             when (target.field) {
-                                Field.WEIGHT -> parseWeight(text)?.let {
+                                Field.WEIGHT -> parseWeightToKg(text, unit, set.weightKg)?.let {
                                     vm.setFirstTimeWeight(weId, set.id, it)
                                     editing = EditTarget(set.id, Field.REPS, firstTime = true)
                                 }
@@ -582,12 +591,12 @@ fun ActiveWorkoutScreen(
                     // shown are written, so a sheet opened on the weight and never turned to the
                     // reps writes (and with "Apply to all sets" spreads) the weight alone.
                     fun values(texts: List<String>, shown: Set<Int>) = Pair(
-                        if (WEIGHT_TAB in shown) parseWeight(texts[WEIGHT_TAB]) else null,
+                        if (WEIGHT_TAB in shown) parseWeightToKg(texts[WEIGHT_TAB], unit, set.weightKg) else null,
                         if (REPS_TAB in shown) parseReps(texts[REPS_TAB]) else null,
                     )
                     TabbedNumberInputSheet(
                         tabs = listOf(
-                            InputTab(stringResource(Res.string.input_weight_title), weightSpec(localWeight(set.weightKg), weightRulerFor(exercise.equipment))),
+                            InputTab(stringResource(Res.string.input_weight_title), weightSpec(localWeight(set.weightKg), weightRulerFor(exercise.equipment, LocalWeightUnit.current))),
                             InputTab(stringResource(Res.string.input_reps_title), repsSpec(set.reps.toString())),
                         ),
                         initialTab = if (target.field == Field.WEIGHT) WEIGHT_TAB else REPS_TAB,
@@ -1285,8 +1294,8 @@ private fun SetRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 NumberCell(
                     value = weight,
-                    unit = stringResource(Res.string.workout_unit_kg),
-                    description = stringResource(Res.string.workout_edit_weight, weight),
+                    unit = weightUnitSymbol(),
+                    description = stringResource(byUnit(Res.string.workout_edit_weight, Res.string.workout_edit_weight_lb), weight),
                     actions = deleteAction,
                     onClick = onEditWeight,
                 )
@@ -1378,47 +1387,61 @@ private fun DoneCheck(
 
 private val CURRENT_BAR_WIDTH = 3.dp
 
-/** "Increase by 1 kilo", "Increase by 2.5 kilos": a whole step picks its plural, a fraction is "other". */
+/** A weight already in the sheet's unit, as the locale writes it: the sheet's numbers are never converted again. */
+private fun sheetWeight(value: Double): String = formatWeight(value, decimalSeparator())
+
+/** "Increase by 1 kilo", "Increase by 2.5 pounds": a whole step picks its plural, a fraction is "other". [step] is in the sheet's unit. */
 @Composable
-private fun stepDescription(id: PluralStringResource, stepKg: Double): String {
-    val quantity = if (stepKg % 1.0 == 0.0) stepKg.toInt() else 2
-    return pluralStringResource(id, quantity, localWeight(stepKg))
+private fun stepDescription(id: PluralStringResource, step: Double): String {
+    val quantity = if (step % 1.0 == 0.0) step.toInt() else 2
+    return pluralStringResource(id, quantity, sheetWeight(step))
 }
 
-/** "2.5 kg": the step one press of − or + makes, shown under the button (#229). */
+/** "2.5 kg", "5 lb": the step one press of − or + makes, shown under the button (#229). */
 @Composable
-private fun stepLabel(stepKg: Double): String = stringResource(Res.string.input_step_weight, localWeight(stepKg))
+private fun stepLabel(step: Double): String =
+    stringResource(byUnit(Res.string.input_step_weight, Res.string.input_step_weight_lb), sheetWeight(step))
 
-/** The weight sheet over [scale], the exercise's ruler ([weightRulerFor]): its ruler, −/+ and their labels all step on it. */
+/**
+ * The weight sheet over [scale], the exercise's ruler ([weightRulerFor]) in
+ * the screens' unit: its ruler, −/+ and their labels all step on it, and
+ * every number in it is in that unit ([initial] too). The caller turns what
+ * it returns into kilograms ([parseWeightToKg]).
+ */
 @Composable
 private fun weightSpec(initial: String, scale: RulerScale): NumberInputSpec {
+    val unit = LocalWeightUnit.current
+    val minusId = byUnit(Res.plurals.input_minus_weight, Res.plurals.input_minus_weight_lb)
+    val plusId = byUnit(Res.plurals.input_plus_weight, Res.plurals.input_plus_weight_lb)
+    val rulerStateId = byUnit(Res.string.input_ruler_weight_state, Res.string.input_ruler_weight_state_lb)
     return NumberInputSpec(
         title = stringResource(Res.string.input_weight_title),
-        unit = stringResource(Res.string.workout_unit_kg),
+        unit = weightUnitSymbol(),
         initialText = initial,
         keyboardType = KeyboardType.Decimal,
-        fieldDescription = stringResource(Res.string.input_field_weight),
+        fieldDescription = stringResource(byUnit(Res.string.input_field_weight, Res.string.input_field_weight_lb)),
         minusDescription = { text ->
-            stepDescription(Res.plurals.input_minus_weight, scale.stepBelow(parseWeight(text) ?: 0.0))
+            stepDescription(minusId, scale.stepBelow(parseWeight(text, unit) ?: 0.0))
         },
         plusDescription = { text ->
-            stepDescription(Res.plurals.input_plus_weight, scale.stepAt(parseWeight(text) ?: 0.0))
+            stepDescription(plusId, scale.stepAt(parseWeight(text, unit) ?: 0.0))
         },
         hint = stringResource(Res.string.input_hint),
-        errorText = stringResource(Res.string.input_error_weight),
+        errorText = stringResource(byUnit(Res.string.input_error_weight, Res.string.input_error_weight_lb)),
         doneText = stringResource(Res.string.input_done),
         minusText = stringResource(Res.string.input_minus),
         plusText = stringResource(Res.string.input_plus),
-        minusLabel = { text -> stepLabel(scale.stepBelow(parseWeight(text) ?: 0.0)) },
-        plusLabel = { text -> stepLabel(scale.stepAt(parseWeight(text) ?: 0.0)) },
-        isValid = { parseWeight(it) != null },
-        step = { text, steps -> localWeight(stepWeight(parseWeight(text) ?: 0.0, steps, scale)) },
-        sanitize = { text -> text.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
+        minusLabel = { text -> stepLabel(scale.stepBelow(parseWeight(text, unit) ?: 0.0)) },
+        plusLabel = { text -> stepLabel(scale.stepAt(parseWeight(text, unit) ?: 0.0)) },
+        isValid = { parseWeight(it, unit) != null },
+        step = { text, steps -> sheetWeight(stepWeight(parseWeight(text, unit) ?: 0.0, steps, scale, unit)) },
+        // Seven: "2202,42" lb, the heaviest.
+        sanitize = { text -> text.filter { it.isDigit() || it == ',' || it == '.' }.take(7) },
         ruler = scale,
-        toValue = ::parseWeight,
-        fromValue = ::localWeight,
+        toValue = { parseWeight(it, unit) },
+        fromValue = ::sheetWeight,
         rulerDescription = stringResource(Res.string.input_ruler_weight),
-        rulerState = { stringResource(Res.string.input_ruler_weight_state, localWeight(it)) },
+        rulerState = { stringResource(rulerStateId, sheetWeight(it)) },
     )
 }
 

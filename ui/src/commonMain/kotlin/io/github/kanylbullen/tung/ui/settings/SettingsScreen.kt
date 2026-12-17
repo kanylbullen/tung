@@ -2,6 +2,7 @@ package io.github.kanylbullen.tung.ui.settings
 
 import io.github.kanylbullen.tung.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
+import io.github.kanylbullen.tung.ui.common.byUnit
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +73,7 @@ fun SettingsScreen(
                 SettingsGroup.ACCOUNT -> accountSummary(summary)
                 SettingsGroup.DEVICES -> devicesSummary(summary)
                 SettingsGroup.TRAINING -> summary.restDefaultSeconds?.let {
-                    stringResource(Res.string.settings_summary_training, restText(it))
+                    stringResource(byUnit(Res.string.settings_summary_training, Res.string.settings_summary_training_lb), restText(it))
                 }
                 SettingsGroup.ASSISTANT -> summary.ai?.let { ai ->
                     if (ai.configured) ai.model.trim() else stringResource(Res.string.settings_summary_not_set_up)

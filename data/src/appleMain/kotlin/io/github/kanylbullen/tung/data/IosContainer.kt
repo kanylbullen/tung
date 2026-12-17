@@ -152,6 +152,7 @@ class IosContainer(
     }
     override val equipmentSettings: EquipmentSettings by lazy { EquipmentSettings(settings) }
     override val progressSettings: ProgressSettings by lazy { ProgressSettings(settings) }
+    override val weightUnitSettings: WeightUnitSettings by lazy { WeightUnitSettings(settings) }
     override val pastWorkouts: PastWorkoutSettings by lazy { PastWorkoutSettings(settings) }
 
     // --- sync with tung-server, while the app runs ---

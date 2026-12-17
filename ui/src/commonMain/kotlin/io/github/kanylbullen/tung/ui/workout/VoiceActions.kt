@@ -146,7 +146,8 @@ fun voiceAction(intent: VoiceIntent, state: ActiveWorkoutUiState): VoiceAction {
             VoiceAction.Apply(c.exercise, c.set, intent.weightKg, intent.reps, AfterVoice.NOTHING)
         }
         is VoiceIntent.AdjustWeight -> onCurrent { c ->
-            val kg = ((c.set.weightKg + intent.deltaKg).coerceIn(0.0, MAX_WEIGHT_KG) * 100).roundToLong() / 100.0
+            // To a millionth, as a weight typed in pounds is kept ([io.github.kanylbullen.tung.core.unitToKg]).
+            val kg = ((c.set.weightKg + intent.deltaKg).coerceIn(0.0, MAX_WEIGHT_KG) * 1_000_000).roundToLong() / 1_000_000.0
             VoiceAction.Apply(c.exercise, c.set, kg, null, AfterVoice.NOTHING)
         }
         is VoiceIntent.AdjustReps -> onCurrent { c ->

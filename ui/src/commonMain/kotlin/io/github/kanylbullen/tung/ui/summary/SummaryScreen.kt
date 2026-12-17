@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.ui.summary
 
+import io.github.kanylbullen.tung.ui.common.byUnit
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -152,7 +153,7 @@ fun SummaryScreen(
                 StatRow {
                     Stat(durationText(report.durationMillis), stringResource(Res.string.stat_duration), Modifier.weight(1.3f))
                     Stat(report.setCount.toString(), stringResource(Res.string.stat_sets), Modifier.weight(0.7f))
-                    Stat(localVolume(report.totalVolumeKg), stringResource(Res.string.stat_volume), Modifier.weight(1.2f))
+                    Stat(localVolume(report.totalVolumeKg), stringResource(byUnit(Res.string.stat_volume, Res.string.stat_volume_lb)), Modifier.weight(1.2f))
                 }
             }
             item(key = "exercises") { ProgressHeading(stringResource(Res.string.summary_exercises)) }
@@ -245,8 +246,8 @@ fun SummaryScreen(
 private fun ExerciseRow(exercise: ExerciseReport) {
     val details = listOfNotNull(
         pluralStringResource(Res.plurals.summary_sets, exercise.sets.size, exercise.sets.size),
-        stringResource(Res.string.volume_kg, localVolume(exercise.volumeKg)),
-        exercise.e1rmKg?.let { stringResource(Res.string.progress_e1rm_value, metricText(ProgressMetric.E1RM, it)) },
+        stringResource(byUnit(Res.string.volume_kg, Res.string.volume_lb), localVolume(exercise.volumeKg)),
+        exercise.e1rmKg?.let { stringResource(byUnit(Res.string.progress_e1rm_value, Res.string.progress_e1rm_value_lb), metricText(ProgressMetric.E1RM, it)) },
     ).joinToString(stringResource(Res.string.row_separator))
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),

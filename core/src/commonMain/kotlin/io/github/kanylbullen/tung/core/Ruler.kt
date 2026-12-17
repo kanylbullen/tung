@@ -170,14 +170,45 @@ val DUMBBELL_WEIGHT_RULER = RulerScale(
 const val DUMBBELL_HALF_KILOS_UP_TO = 20.0
 
 /**
- * The weight ruler for an exercise with [equipment]: [DUMBBELL_WEIGHT_RULER]
- * for dumbbells, [WEIGHT_RULER] for everything else (kettlebells come in 2 or
- * 4 kg steps and cable stacks in whole plates, so they keep it) and for an
- * exercise whose equipment is unknown. The sheet's ruler and −/+
- * ([stepWeight]) take the same scale, on every client.
+ * Weight in pounds: 2.5 lb steps up to 50 lb, labelled every 10, then 5 lb
+ * steps (a 2.5 lb plate a side) up to 1 100 lb (about 500 kg), labelled every
+ * 25. A tap jumps to the nearest 10 lb.
  */
-fun weightRulerFor(equipment: Equipment?): RulerScale =
-    if (equipment == Equipment.DUMBBELL) DUMBBELL_WEIGHT_RULER else WEIGHT_RULER
+val LB_WEIGHT_RULER = RulerScale(
+    segments = listOf(
+        RulerSegment(from = 0.0, step = 2.5, labelEvery = 10.0),
+        RulerSegment(from = 50.0, step = 5.0, labelEvery = 25.0),
+    ),
+    max = 1100.0,
+    jumpEvery = 10.0,
+)
+
+/**
+ * A dumbbell in pounds: 1 lb steps up to 20 lb (the light ones come in 1, 2,
+ * 3, 5, 8, 12 and 15), then as [LB_WEIGHT_RULER].
+ */
+val LB_DUMBBELL_WEIGHT_RULER = RulerScale(
+    segments = listOf(
+        RulerSegment(from = 0.0, step = 1.0, labelEvery = 5.0),
+        RulerSegment(from = 20.0, step = 2.5, labelEvery = 10.0),
+        RulerSegment(from = 50.0, step = 5.0, labelEvery = 25.0),
+    ),
+    max = 1100.0,
+    jumpEvery = 10.0,
+)
+
+/**
+ * The weight ruler for an exercise with [equipment], in [unit]:
+ * [DUMBBELL_WEIGHT_RULER] for dumbbells, [WEIGHT_RULER] for everything else
+ * (kettlebells come in 2 or 4 kg steps and cable stacks in whole plates, so
+ * they keep it) and for an exercise whose equipment is unknown; in pounds
+ * [LB_DUMBBELL_WEIGHT_RULER] and [LB_WEIGHT_RULER]. The sheet's ruler and −/+
+ * ([stepWeight]) take the same scale, on every client, and work in [unit].
+ */
+fun weightRulerFor(equipment: Equipment?, unit: WeightUnit = WeightUnit.KG): RulerScale = when (unit) {
+    WeightUnit.KG -> if (equipment == Equipment.DUMBBELL) DUMBBELL_WEIGHT_RULER else WEIGHT_RULER
+    WeightUnit.LB -> if (equipment == Equipment.DUMBBELL) LB_DUMBBELL_WEIGHT_RULER else LB_WEIGHT_RULER
+}
 
 /** Reps: one rep per step up to 100, labelled every 5. A tap jumps to the nearest 5. */
 val REPS_RULER = RulerScale(

@@ -22,6 +22,7 @@
     <string name="workout_empty">Add exercises on the phone.</string>
     <string name="set_number">Set %1$d</string>
     <string name="edit_weight">Change weight, %1$s kilos</string>
+    <string name="edit_weight_lb">Change weight, %1$s pounds</string>
     <string name="edit_reps">Change reps, %1$s</string>
     <string name="exercises_title">Exercises</string>
     <string name="sets_done">%1$d/%2$d sets</string>
@@ -43,9 +44,18 @@
     <string name="input_weight_title">Weight</string>
     <string name="input_reps_title">Reps</string>
     <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
     <string name="unit_reps">reps</string>
     <string name="input_minus">−</string>
     <string name="input_plus">+</string>
+    <plurals name="input_minus_weight_lb">
+        <item quantity="one">Decrease by %1$s pound</item>
+        <item quantity="other">Decrease by %1$s pounds</item>
+    </plurals>
+    <plurals name="input_plus_weight_lb">
+        <item quantity="one">Increase by %1$s pound</item>
+        <item quantity="other">Increase by %1$s pounds</item>
+    </plurals>
     <plurals name="input_minus_weight">
         <item quantity="one">Decrease by %1$s kilo</item>
         <item quantity="other">Decrease by %1$s kilos</item>

@@ -22,6 +22,7 @@
     <string name="workout_empty">Lägg till övningar i telefonen.</string>
     <string name="set_number">Set %1$d</string>
     <string name="edit_weight">Ändra vikt, %1$s kilo</string>
+    <string name="edit_weight_lb">Ändra vikt, %1$s pund</string>
     <string name="edit_reps">Ändra reps, %1$s</string>
     <string name="exercises_title">Övningar</string>
     <string name="sets_done">%1$d/%2$d set</string>
@@ -43,9 +44,18 @@
     <string name="input_weight_title">Vikt</string>
     <string name="input_reps_title">Reps</string>
     <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
     <string name="unit_reps">reps</string>
     <string name="input_minus">−</string>
     <string name="input_plus">+</string>
+    <plurals name="input_minus_weight_lb">
+        <item quantity="one">Minska med %1$s pund</item>
+        <item quantity="other">Minska med %1$s pund</item>
+    </plurals>
+    <plurals name="input_plus_weight_lb">
+        <item quantity="one">Öka med %1$s pund</item>
+        <item quantity="other">Öka med %1$s pund</item>
+    </plurals>
     <plurals name="input_minus_weight">
         <item quantity="one">Minska med %1$s kilo</item>
         <item quantity="other">Minska med %1$s kilo</item>

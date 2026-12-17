@@ -5,7 +5,20 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.data.WeightUnitSettings
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,8 +47,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Settings' Training: the default rest (`rest_default_seconds`, through [RestTimerStore]). */
-class TrainingSettingsViewModel(private val restTimer: RestTimerStore) : ViewModel() {
+/**
+ * Settings' Training: the default rest (`rest_default_seconds`, through
+ * [RestTimerStore]) and the weight unit (`weight_unit`, [WeightUnitSettings]).
+ */
+class TrainingSettingsViewModel(
+    private val restTimer: RestTimerStore,
+    private val weightUnits: WeightUnitSettings,
+) : ViewModel() {
     private val rest = MutableStateFlow<Int?>(null)
 
     /**
@@ -46,6 +65,14 @@ class TrainingSettingsViewModel(private val restTimer: RestTimerStore) : ViewMod
 
     init {
         viewModelScope.launch { rest.value = restTimer.defaultSeconds.first() }
+    }
+
+    /** Kilograms or pounds; every screen follows it (`LocalWeightUnit`). */
+    val weightUnit: StateFlow<WeightUnit> =
+        weightUnits.unit.stateIn(viewModelScope, SharingStarted.Eagerly, WeightUnit.KG)
+
+    fun setWeightUnit(unit: WeightUnit) {
+        viewModelScope.launch { weightUnits.set(unit) }
     }
 
     /** −/+ 30 s, from off (0) to 5:00, like an exercise's own rest. */
@@ -69,6 +96,7 @@ internal fun restText(seconds: Int): String =
 @Composable
 fun TrainingScreen(vm: TrainingSettingsViewModel, equipment: EquipmentSectionViewModel, exactAlarms: ExactAlarms? = null, onBack: () -> Unit) {
     val rest by vm.restDefaultSeconds.collectAsStateWithLifecycle()
+    val unit by vm.weightUnit.collectAsStateWithLifecycle()
     // Read again when the user comes back from the system's page.
     var alarmsAllowed by remember { mutableStateOf(exactAlarms?.allowed() ?: true) }
     LifecycleResumeEffect(exactAlarms) {
@@ -111,9 +139,27 @@ fun TrainingScreen(vm: TrainingSettingsViewModel, equipment: EquipmentSectionVie
             }
         }
         EquipmentSection(equipment)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column {
             Text(stringResource(Res.string.settings_units), style = MaterialTheme.typography.titleMedium, color = Tung.colors.muted)
-            Text(stringResource(Res.string.settings_units_kg), style = MaterialTheme.typography.bodyLarge, color = Tung.colors.text)
+            Column(Modifier.selectableGroup()) {
+                listOf(WeightUnit.KG to Res.string.settings_units_kg, WeightUnit.LB to Res.string.settings_units_lb).forEach { (option, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .selectable(selected = unit == option, onClick = { vm.setWeightUnit(option) }, role = Role.RadioButton),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = unit == option,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = Tung.colors.accent, unselectedColor = Tung.colors.muted),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = Tung.colors.text)
+                    }
+                }
+            }
         }
     }
 }

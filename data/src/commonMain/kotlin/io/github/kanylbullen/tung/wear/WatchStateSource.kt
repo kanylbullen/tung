@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.wear
 
+import io.github.kanylbullen.tung.core.WeightUnit
 import io.github.kanylbullen.tung.core.LoggedSet
 import io.github.kanylbullen.tung.core.RestTimer
 import io.github.kanylbullen.tung.core.SetIndex
@@ -84,6 +85,8 @@ class WatchStateSource(
     private val serverUrl: Flow<String?> = flowOf(null),
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val exerciseRepository: ExerciseRepository? = null,
+    /** The unit this device shows weights in, published as [WatchWorkoutState.weightUnit]. */
+    private val weightUnit: Flow<WeightUnit> = flowOf(WeightUnit.KG),
 ) {
     /** Last session's sets per (workout, exercise). They cannot change while that workout is in progress. */
     private val lastTimeCache = HashMap<Pair<String, String>, List<LoggedSet>>()
@@ -104,9 +107,13 @@ class WatchStateSource(
             routines.observeRoutines(),
             selection.state,
             serverUrl,
-            restTimer.defaultSeconds,
-        ) { parts, routineRows, sel, url, defaultRest ->
-            build(parts, routineRows, sel).copy(serverUrl = url, defaultRestSeconds = defaultRest)
+            combine(restTimer.defaultSeconds, weightUnit, ::Pair),
+        ) { parts, routineRows, sel, url, (defaultRest, unit) ->
+            build(parts, routineRows, sel).copy(
+                serverUrl = url,
+                defaultRestSeconds = defaultRest,
+                weightUnit = unit.key.takeUnless { unit == WeightUnit.KG },
+            )
         }
 
     private fun activeParts(): Flow<ActiveParts?> =

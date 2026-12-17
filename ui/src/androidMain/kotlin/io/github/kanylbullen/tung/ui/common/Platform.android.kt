@@ -49,7 +49,7 @@ actual fun weekdayName(isoWeekday: Int, style: WeekdayStyle, capitalized: Boolea
     return if (capitalized) name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() } else name
 }
 
-actual fun localVolume(kg: Double): String = NumberFormat.getIntegerInstance().format(kg.roundToLong())
+actual fun localWholeNumber(value: Double): String = NumberFormat.getIntegerInstance().format(value.roundToLong())
 
 internal actual fun dateText(epochMillis: Long, pattern: String, patternWithYear: String): String {
     val locale = Locale.getDefault()

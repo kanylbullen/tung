@@ -29,8 +29,8 @@ enum class WeekdayStyle { NARROW, SHORT, FULL }
  */
 expect fun weekdayName(isoWeekday: Int, style: WeekdayStyle, capitalized: Boolean = true): String
 
-/** Whole kilos with the locale's grouping: 12 450. */
-expect fun localVolume(kg: Double): String
+/** [value] rounded to a whole number, with the locale's grouping: 12 450. */
+expect fun localWholeNumber(value: Double): String
 
 /**
  * [epochMillis] in the device's zone and language by the date pattern
