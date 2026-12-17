@@ -115,7 +115,9 @@ class SessionFlowTest : FlowTest() {
         waitForText(str(Res.string.home_recent))
         startWorkoutFromHome()
         addExercise("bench", benchPress)
-        waitForDescription(str(Res.string.workout_mark_done, 1))
+        // A second set, so ticking the first is not the last tick, which asks what next (issue #216).
+        clickText(str(Res.string.workout_add_set))
+        waitForDescription(str(Res.string.workout_mark_done, 2))
 
         clickDescription(str(Res.string.workout_mark_done, 1))
         waitFor(isDialog())
@@ -224,6 +226,7 @@ class SessionFlowTest : FlowTest() {
         waitForDescription(str(Res.string.workout_mark_undone, 1))
         clickDescription(str(Res.string.workout_mark_done, 2))
         waitForDescription(str(Res.string.workout_mark_undone, 2))
+        dismissAllLogged()
 
         clickText(str(Res.string.workout_finish))
         waitFor(isDialog())
@@ -259,6 +262,7 @@ class SessionFlowTest : FlowTest() {
         addExercise("bench", benchPress)
         clickDescription(str(Res.string.workout_mark_done, 1))
         waitForDescription(str(Res.string.workout_mark_undone, 1))
+        dismissAllLogged()
 
         clickDescription(str(Res.string.workout_exercise_menu, benchPress))
         clickText(str(Res.string.workout_remove_exercise))
