@@ -37,7 +37,7 @@ class VoiceModelTest {
         // "plus five" in pounds is 2.26796185 kg; added to 80 kg and kept to a millionth, it shows as 85 lb more.
         val deltaKg = unitToKg(5.0, WeightUnit.LB)
         val kg = assertIs<VoiceAction.Apply>(act(VoiceIntent.AdjustWeight(deltaKg))).weightKg!!
-        assertEquals(formatWeightIn(80.0, WeightUnit.LB).toDouble() + 5.0, formatWeightIn(kg, WeightUnit.LB, '.').toDouble())
+        assertEquals(formatWeightIn(80.0, WeightUnit.LB, '.').toDouble() + 5.0, formatWeightIn(kg, WeightUnit.LB, '.').toDouble())
     }
 
     @Test
