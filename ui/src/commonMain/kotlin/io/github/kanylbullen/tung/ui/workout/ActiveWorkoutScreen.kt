@@ -730,15 +730,16 @@ fun ActiveWorkoutScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(
                         text = stringResource(Res.string.workout_finish),
-                        onClick = { askWhatNext = false; confirmFinish = true },
+                        onClick = { if (askWhatNext) { askWhatNext = false; confirmFinish = true } },
                     )
                     SecondaryButton(
                         text = stringResource(Res.string.workout_sticky_add_set_empty, exerciseDisplayName(addSetTo.nameKey, addSetTo.name)),
-                        onClick = { askWhatNext = false; vm.addSetFromButton(addSetTo.workoutExerciseId) },
+                        // A second tap before the dialog is gone finds the flag already down: one set, one picker.
+                        onClick = { if (askWhatNext) { askWhatNext = false; vm.addSetFromButton(addSetTo.workoutExerciseId) } },
                     )
                     SecondaryButton(
                         text = stringResource(Res.string.workout_add_exercise),
-                        onClick = { askWhatNext = false; onAddExercise() },
+                        onClick = { if (askWhatNext) { askWhatNext = false; onAddExercise() } },
                     )
                 }
             },
