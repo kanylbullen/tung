@@ -62,7 +62,7 @@ interface Strings {
     fun weekWorkouts(count: Int): String
     fun weekSets(count: Int): String
     val weekNone: String
-    fun weekLast(volume: String): String
+    fun weekLast(volume: String, unit: String): String
     val weekBest: String
     fun weekDaysDescription(days: String): String
     val weekDaysNone: String
@@ -116,8 +116,8 @@ interface Strings {
     // Workout detail
     val duration: String
     val setsLabel: String
-    val volumeKg: String
-    fun bestSetLine(sets: Int, volume: String, e1rm: String?): String
+    fun volumeLabel(unit: String): String
+    fun bestSetLine(sets: Int, volume: String, e1rm: String?, unit: String): String
     fun heartRate(avg: Int, max: Int?): String
     fun calories(kcal: Int): String
     val saveAsRoutine: String
@@ -193,7 +193,7 @@ interface Strings {
     fun changeIn(change: String, range: String): String
     fun noChangeIn(range: String): String
     fun sessionsIn(count: Int, range: String): String
-    fun chartSummary(metric: String, range: String, from: String, to: String): String
+    fun chartSummary(metric: String, range: String, from: String, to: String, unit: String): String
 
     // Summary
     val summaryTitle: String
@@ -216,7 +216,7 @@ interface Strings {
     fun addedToRoutine(name: String): String
     val notLogged: String
     fun lastTime(date: String): String
-    val bestSetKg: String
+    fun bestSetLabel(unit: String): String
     fun inWorkouts(count: Int): String
     val howTo: String
     val primary: String
@@ -499,7 +499,9 @@ interface Strings {
     val history: String
     val historyEmpty: String
     val workoutUntitled: String
-    val kg: String
+    val settingsWeightUnit: String
+    val unitKilograms: String
+    val unitPounds: String
     fun exerciseCount(count: Int): String
     fun durationMinutes(minutes: Int): String
     fun durationHoursMinutes(hours: Int, minutes: Int): String
@@ -613,7 +615,7 @@ object English : Strings {
     override fun weekWorkouts(count: Int): String = if (count == 1) "1 workout" else "$count workouts"
     override fun weekSets(count: Int): String = if (count == 1) "1 set" else "$count sets"
     override val weekNone = "No workout in the last 7 days"
-    override fun weekLast(volume: String): String = "The 7 days before $volume kg"
+    override fun weekLast(volume: String, unit: String): String = "The 7 days before $volume $unit"
     override val weekBest = "Best of the last 12 weeks"
     override fun weekDaysDescription(days: String): String = "Volume per day, last 7 days: $days"
     override val weekDaysNone = "nothing yet"
@@ -665,9 +667,9 @@ object English : Strings {
     override val remove = "Remove"
     override val duration = "Duration"
     override val setsLabel = "Sets"
-    override val volumeKg = "Volume, kg"
-    override fun bestSetLine(sets: Int, volume: String, e1rm: String?): String =
-        (if (sets == 1) "1 set" else "$sets sets") + " · $volume kg" + (e1rm?.let { " · Est. 1RM $it kg" } ?: "")
+    override fun volumeLabel(unit: String) = "Volume, $unit"
+    override fun bestSetLine(sets: Int, volume: String, e1rm: String?, unit: String): String =
+        (if (sets == 1) "1 set" else "$sets sets") + " · $volume $unit" + (e1rm?.let { " · Est. 1RM $it $unit" } ?: "")
     override fun heartRate(avg: Int, max: Int?): String = if (max != null) "Heart rate $avg avg · $max max" else "Heart rate $avg"
     override fun calories(kcal: Int): String = "$kcal kcal"
     override val saveAsRoutine = "Save as routine"
@@ -761,7 +763,7 @@ object English : Strings {
     override fun changeIn(change: String, range: String): String = "$change in $range"
     override fun noChangeIn(range: String): String = "No change in $range"
     override fun sessionsIn(count: Int, range: String): String = if (count == 1) "1 session in $range" else "$count sessions in $range"
-    override fun chartSummary(metric: String, range: String, from: String, to: String): String = "$metric, $range: from $from to $to kg"
+    override fun chartSummary(metric: String, range: String, from: String, to: String, unit: String): String = "$metric, $range: from $from to $to $unit"
 
     override val summaryTitle = "Workout done"
     override val newRecord = "New record"
@@ -816,7 +818,7 @@ object English : Strings {
     override fun addedToRoutine(name: String) = "Added to $name"
     override val notLogged = "Not logged yet."
     override fun lastTime(date: String) = "Last time, $date"
-    override val bestSetKg = "Best set, kg"
+    override fun bestSetLabel(unit: String) = "Best set, $unit"
     override fun inWorkouts(count: Int) = if (count == 1) "In 1 workout" else "In $count workouts"
     override val howTo = "How to do it"
     override val primary = "Primary"
@@ -1152,7 +1154,9 @@ object English : Strings {
     override val history = "History"
     override val historyEmpty = "Finished workouts show up here."
     override val workoutUntitled = "Workout"
-    override val kg = "kg"
+    override val settingsWeightUnit = "Weight unit"
+    override val unitKilograms = "Kilograms"
+    override val unitPounds = "Pounds"
     override fun exerciseCount(count: Int): String = if (count == 1) "1 exercise" else "$count exercises"
     override fun durationMinutes(minutes: Int): String = "$minutes min"
     override fun durationHoursMinutes(hours: Int, minutes: Int): String = "$hours h $minutes min"
@@ -1298,7 +1302,7 @@ object Swedish : Strings {
     override fun weekWorkouts(count: Int): String = "$count pass"
     override fun weekSets(count: Int): String = "$count set"
     override val weekNone = "Inget pass de senaste 7 dagarna"
-    override fun weekLast(volume: String): String = "De 7 dagarna innan $volume kg"
+    override fun weekLast(volume: String, unit: String): String = "De 7 dagarna innan $volume $unit"
     override val weekBest = "Bäst på 12 veckor"
     override fun weekDaysDescription(days: String): String = "Volym per dag, senaste 7 dagarna: $days"
     override val weekDaysNone = "inget än"
@@ -1350,9 +1354,9 @@ object Swedish : Strings {
     override val remove = "Ta bort"
     override val duration = "Varaktighet"
     override val setsLabel = "Set"
-    override val volumeKg = "Volym, kg"
-    override fun bestSetLine(sets: Int, volume: String, e1rm: String?): String =
-        "$sets set · $volume kg" + (e1rm?.let { " · Uppsk. 1RM $it kg" } ?: "")
+    override fun volumeLabel(unit: String) = "Volym, $unit"
+    override fun bestSetLine(sets: Int, volume: String, e1rm: String?, unit: String): String =
+        "$sets set · $volume $unit" + (e1rm?.let { " · Uppsk. 1RM $it $unit" } ?: "")
     override fun heartRate(avg: Int, max: Int?): String = if (max != null) "Puls $avg snitt · $max max" else "Puls $avg"
     override fun calories(kcal: Int): String = "$kcal kcal"
     override val saveAsRoutine = "Spara som rutin"
@@ -1446,7 +1450,7 @@ object Swedish : Strings {
     override fun changeIn(change: String, range: String): String = "$change på $range"
     override fun noChangeIn(range: String): String = "Ingen ändring på $range"
     override fun sessionsIn(count: Int, range: String): String = if (count == 1) "1 pass på $range" else "$count pass på $range"
-    override fun chartSummary(metric: String, range: String, from: String, to: String): String = "$metric, $range: från $from till $to kg"
+    override fun chartSummary(metric: String, range: String, from: String, to: String, unit: String): String = "$metric, $range: från $from till $to $unit"
 
     override val summaryTitle = "Pass klart"
     override val newRecord = "Nytt rekord"
@@ -1501,7 +1505,7 @@ object Swedish : Strings {
     override fun addedToRoutine(name: String) = "Tillagd i $name"
     override val notLogged = "Inte loggad än."
     override fun lastTime(date: String) = "Senast, $date"
-    override val bestSetKg = "Bästa set, kg"
+    override fun bestSetLabel(unit: String) = "Bästa set, $unit"
     override fun inWorkouts(count: Int) = "I $count pass"
     override val howTo = "Så gör du"
     override val primary = "Primär"
@@ -1837,7 +1841,9 @@ object Swedish : Strings {
     override val history = "Historik"
     override val historyEmpty = "Avslutade pass hamnar här."
     override val workoutUntitled = "Pass"
-    override val kg = "kg"
+    override val settingsWeightUnit = "Viktenhet"
+    override val unitKilograms = "Kilo"
+    override val unitPounds = "Pund"
     override fun exerciseCount(count: Int): String = if (count == 1) "1 övning" else "$count övningar"
     override fun durationMinutes(minutes: Int): String = "$minutes min"
     override fun durationHoursMinutes(hours: Int, minutes: Int): String = "$hours h $minutes min"

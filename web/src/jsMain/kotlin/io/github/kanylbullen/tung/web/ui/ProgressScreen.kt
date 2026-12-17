@@ -2,6 +2,7 @@
 
 package io.github.kanylbullen.tung.web.ui
 
+import io.github.kanylbullen.tung.core.kgToUnit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,7 +65,7 @@ fun ProgressScreen(container: WebContainer, account: Account) {
             Text(strings.weekWorkouts(model.weeks.sumOf { it.workouts }) + strings.separator + strings.streak(model.streak))
         }
         Div({ classes("pad") }) {
-            BarChart(model.weeks.map { it.volumeKg }, strings.weeksSummary(model.weeks.joinToString(", ") { wholeNumber(it.volumeKg, locale) }))
+            BarChart(model.weeks.map { kgToUnit(it.volumeKg, container.weightUnit) }, strings.weeksSummary(model.weeks.joinToString(", ") { container.volume(it.volumeKg) } + " " + container.unitSymbol))
         }
 
         H2({ classes("section") }) { Text(strings.exercises) }
@@ -75,14 +76,14 @@ fun ProgressScreen(container: WebContainer, account: Account) {
                     val trend = exercise.trend(ProgressMetric.E1RM, range, today)
                     val line = buildString {
                         append(strings.metricLabel(ProgressMetric.E1RM))
-                        trend.latest?.let { append(" ").append(wholeNumber(it, locale)).append(" kg") }
+                        trend.latest?.let { append(" ").append(container.volume(it)).append(" ").append(container.unitSymbol) }
                         append(strings.separator)
                         val change = trend.change
                         append(
                             when {
                                 trend.values.size < 2 -> strings.sessionsIn(trend.values.size, strings.rangeLong(range))
                                 change == null || kotlin.math.round(change.delta) == 0.0 -> strings.noChangeIn(strings.rangeLong(range))
-                                else -> strings.changeIn(signedWhole(change.delta, locale) + " kg", strings.rangeLong(range))
+                                else -> strings.changeIn(signedWhole(kgToUnit(change.delta, container.weightUnit), locale) + " " + container.unitSymbol, strings.rangeLong(range))
                             },
                         )
                     }
@@ -120,9 +121,9 @@ fun ProgressScreen(container: WebContainer, account: Account) {
 private fun recordValue(record: PersonalRecord, container: WebContainer): String {
     val locale = container.locale
     return when (record.kind) {
-        RecordKind.MOST_REPS -> record.set?.let { weightText(it.weightKg, locale) + " × " + it.reps } ?: record.value.toInt().toString()
-        RecordKind.HEAVIEST_WEIGHT -> record.set?.let { weightText(it.weightKg, locale) + " × " + it.reps } ?: (weightText(record.value, locale) + " kg")
-        else -> wholeNumber(record.value, locale) + " kg"
+        RecordKind.MOST_REPS -> record.set?.let { weightText(it.weightKg, locale, container.weightUnit) + " × " + it.reps } ?: record.value.toInt().toString()
+        RecordKind.HEAVIEST_WEIGHT -> record.set?.let { weightText(it.weightKg, locale, container.weightUnit) + " × " + it.reps } ?: (weightText(record.value, locale, container.weightUnit) + " " + container.unitSymbol)
+        else -> container.volume(record.value) + " " + container.unitSymbol
     }
 }
 
@@ -150,14 +151,14 @@ fun ExerciseProgressScreen(container: WebContainer, exerciseId: String) {
             H1({ classes("detail-title") }) { Text(name) }
         }
         Chips(ProgressMetric.entries, metric, strings::metricLabel) { metric = it }
-        val points = trendPoints(history.sessions, metric, range, today)
+        val points = trendPoints(history.sessions, metric, range, today).map { it.copy(value = kgToUnit(it.value, container.weightUnit)) }
         Div({ classes("pad") }) {
             if (points.size < 2) {
                 P({ classes("hint") }) { Text(strings.chartEmpty) }
             } else {
                 LineChart(
                     points = points,
-                    summary = strings.chartSummary(strings.metricLabel(metric), strings.rangeLong(range), wholeNumber(points.first().value, locale), wholeNumber(points.last().value, locale)),
+                    summary = strings.chartSummary(strings.metricLabel(metric), strings.rangeLong(range), wholeNumber(points.first().value, locale), wholeNumber(points.last().value, locale), container.unitSymbol),
                     yLabel = { wholeNumber(it, locale) },
                     dateLabel = { shortMonthDay(it.date, locale) },
                 )
@@ -186,7 +187,7 @@ fun ExerciseProgressScreen(container: WebContainer, exerciseId: String) {
                     Li({ classes("row") }) {
                         Div({ classes("main") }) {
                             Div({ classes("title") }) { Span({ classes("plain") }) { Text(shortMonthDay(session.date, locale)) } }
-                            Div({ classes("details", "numbers") }) { Text(setsText(session.sets, locale)) }
+                            Div({ classes("details", "numbers") }) { Text(setsText(session.sets, locale, container.weightUnit)) }
                         }
                     }
                 }

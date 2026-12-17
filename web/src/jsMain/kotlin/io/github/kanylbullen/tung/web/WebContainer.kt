@@ -4,6 +4,9 @@ import io.github.kanylbullen.tung.web.i18n.Swedish
 import io.github.kanylbullen.tung.core.CoreCatalog
 import io.github.kanylbullen.tung.core.ExtendedCatalog
 import io.github.kanylbullen.tung.core.StartedBy
+import io.github.kanylbullen.tung.core.WeightUnit
+import io.github.kanylbullen.tung.web.ui.volumeText
+import io.github.kanylbullen.tung.web.ui.weightText
 import io.github.kanylbullen.tung.core.command.Command
 import io.github.kanylbullen.tung.core.command.CommandExecutor
 import io.github.kanylbullen.tung.core.command.CommandHandler
@@ -83,6 +86,18 @@ class WebContainer(
 
     /** The browser's own settings: the default rest and "My equipment". */
     val preferences = WebPreferences()
+
+    /** The unit weights are shown in (display only; everything stored is kilos). */
+    val weightUnit: WeightUnit get() = preferences.weightUnit.value
+
+    /** "kg" or "lb". */
+    val unitSymbol: String get() = weightUnit.key
+
+    /** A weight as written in the shown unit. */
+    fun weight(kg: Double): String = weightText(kg, locale, weightUnit)
+
+    /** A volume in whole shown units. */
+    fun volume(kg: Double): String = volumeText(kg, locale, weightUnit)
 
     private val _phase = MutableStateFlow<Phase>(Phase.Loading)
     val phase: StateFlow<Phase> = _phase.asStateFlow()

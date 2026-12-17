@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import io.github.kanylbullen.tung.core.Equipment
+import io.github.kanylbullen.tung.core.WeightUnit
 import io.github.kanylbullen.tung.core.MAX_REST_SECONDS
 import io.github.kanylbullen.tung.core.REST_STEP_SECONDS
 import io.github.kanylbullen.tung.core.catalog.EquipmentFilter
@@ -83,6 +84,21 @@ fun SettingsScreen(container: WebContainer, account: Account) {
                     if (rest >= MAX_REST_SECONDS) disabled()
                     onClick { container.preferences.setRestSeconds(rest + REST_STEP_SECONDS) }
                 }) { Text("+") }
+            }
+        }
+
+        Div({ classes("setting") }) {
+            Span({ classes("setting-label") }) { Text(strings.settingsWeightUnit) }
+            Div({ classes("chips", "flush") }) {
+                val unit = container.preferences.weightUnit.collectAsState().value
+                listOf(WeightUnit.KG to strings.unitKilograms, WeightUnit.LB to strings.unitPounds).forEach { (option, label) ->
+                    Button({
+                        classes("chip")
+                        if (unit == option) classes("on")
+                        attr("aria-pressed", (unit == option).toString())
+                        onClick { container.preferences.setWeightUnit(option) }
+                    }) { Text(label) }
+                }
             }
         }
 

@@ -56,7 +56,7 @@ fun voiceAction(intent: VoiceIntent, workout: WorkoutView, current: SetIndex?, t
     return when (intent) {
         is VoiceIntent.SetWeightAndReps -> onCurrent { e, s -> VoiceAction.Apply(e, s, intent.weightKg, intent.reps, log = false, askForReps = false) }
         is VoiceIntent.AdjustWeight -> onCurrent { e, s ->
-            val kg = ((s.weightKg + intent.deltaKg).coerceIn(0.0, MAX_WEIGHT_KG) * 100).roundToLong() / 100.0
+            val kg = ((s.weightKg + intent.deltaKg).coerceIn(0.0, MAX_WEIGHT_KG) * 1_000_000).roundToLong() / 1_000_000.0
             VoiceAction.Apply(e, s, kg, null, log = false, askForReps = false)
         }
         is VoiceIntent.AdjustReps -> onCurrent { e, s -> VoiceAction.Apply(e, s, null, stepReps(s.reps, intent.delta), log = false, askForReps = false) }

@@ -203,13 +203,13 @@ fun ExercisePageScreen(container: WebContainer, route: String) {
                 P({ classes("hint") }) { Text(strings.notLogged) }
             } else {
                 Div({ classes("stats") }) {
-                    history.best?.let { Stat(weightText(it.weightKg, locale) + " × " + it.reps, strings.bestSetKg) }
+                    history.best?.let { Stat(container.weight(it.weightKg) + " × " + it.reps, strings.bestSetLabel(container.unitSymbol)) }
                 }
                 P({ classes("hint") }) { Text(strings.inWorkouts(history.sessions)) }
                 history.lastSessionAt?.let { at ->
                     P({ classes("hint", "numbers") }) {
                         val date = Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZone.currentSystemDefault()).date
-                        Text(strings.lastTime(shortMonthDay(date, locale)) + ": " + setsText(history.lastSession, locale))
+                        Text(strings.lastTime(shortMonthDay(date, locale)) + ": " + setsText(history.lastSession, locale, container.weightUnit))
                     }
                 }
                 A(href = progressHash(page.exerciseId), attrs = { classes("text-button", "pad-link") }) { Text(strings.progress) }

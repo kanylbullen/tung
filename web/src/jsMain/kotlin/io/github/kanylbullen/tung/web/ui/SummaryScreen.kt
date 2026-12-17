@@ -2,6 +2,7 @@
 
 package io.github.kanylbullen.tung.web.ui
 
+import io.github.kanylbullen.tung.core.kgToUnit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,7 +84,7 @@ fun SummaryScreen(container: WebContainer, id: String) {
         Div({ classes("stats") }) {
             Stat(durationText(detail.durationMillis, strings), strings.duration)
             Stat(detail.sets.toString(), strings.setsLabel)
-            Stat(wholeNumber(detail.volumeKg, locale), strings.volumeKg)
+            Stat(container.volume(detail.volumeKg), strings.volumeLabel(container.unitSymbol))
         }
 
         H2({ classes("section") }) { Text(strings.exercises) }
@@ -123,6 +124,7 @@ fun SummaryScreen(container: WebContainer, id: String) {
                     val name = container.store.exercises.get(exerciseId)?.let(displayName) ?: exerciseId
                     val points = remember(version, exerciseId, metric, range) {
                         trendPoints(exerciseHistory(container.store, exerciseId, zone).sessions, metric, range, today)
+                            .map { it.copy(value = kgToUnit(it.value, container.weightUnit)) }
                     }
                     Div({ classes("pad", "summary-chart") }) {
                         A(href = progressHash(exerciseId), attrs = { classes("chart-title") }) { Text(name) }
@@ -131,7 +133,7 @@ fun SummaryScreen(container: WebContainer, id: String) {
                         } else {
                             LineChart(
                                 points = points,
-                                summary = strings.chartSummary(strings.metricLabel(metric), strings.rangeLong(range), wholeNumber(points.first().value, locale), wholeNumber(points.last().value, locale)),
+                                summary = strings.chartSummary(strings.metricLabel(metric), strings.rangeLong(range), wholeNumber(points.first().value, locale), wholeNumber(points.last().value, locale), container.unitSymbol),
                                 yLabel = { wholeNumber(it, locale) },
                                 dateLabel = { shortMonthDay(it.date, locale) },
                             )

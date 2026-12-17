@@ -144,13 +144,13 @@ private fun ThisWeekSection(week: ThisWeek, container: WebContainer) {
     Div({ classes("this-week") }) {
         H2({ classes("section") }) { Text(strings.thisWeek) }
         Div({ classes("hero", "numbers") }) {
-            Text(wholeNumber(week.volumeKg, locale))
-            Span({ classes("unit") }) { Text(strings.kg) }
+            Text(container.volume(week.volumeKg))
+            Span({ classes("unit") }) { Text(container.unitSymbol) }
         }
         Div({ classes("details", "numbers") }) {
             Text(
                 if (week.workouts == 0) {
-                    strings.weekNone + strings.separator + strings.weekLast(wholeNumber(week.lastWeek.volumeKg, locale))
+                    strings.weekNone + strings.separator + strings.weekLast(container.volume(week.lastWeek.volumeKg), container.unitSymbol)
                 } else {
                     strings.weekWorkouts(week.workouts) + strings.separator + strings.weekSets(week.sets)
                 },
@@ -170,7 +170,7 @@ private fun WeekStrip(week: ThisWeek, container: WebContainer) {
     val trained = week.days.filter { it.volumeKg > 0.0 }
     val description = strings.weekDaysDescription(
         if (trained.isEmpty()) strings.weekDaysNone
-        else trained.joinToString(", ") { weekdayName(it.date, container.locale) + " " + wholeNumber(it.volumeKg, container.locale) + " " + strings.kg },
+        else trained.joinToString(", ") { weekdayName(it.date, container.locale) + " " + container.volume(it.volumeKg) + " " + container.unitSymbol },
     )
     Div({ classes("week-strip"); attr("role", "img"); attr("aria-label", description) }) {
         week.days.forEach { day ->

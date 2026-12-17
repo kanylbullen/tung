@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,7 +57,9 @@ fun App(container: WebContainer) {
         }
         WebContainer.Phase.Ready -> {
             val account = container.settings.account.collectAsState().value
-            if (account == null) SignInScreen(container) else SignedIn(container, account)
+            // Weights are written when a screen is built, so a new unit rebuilds the screen (the choice is made in Settings).
+            val unit = container.preferences.weightUnit.collectAsState().value
+            key(unit) { if (account == null) SignInScreen(container) else SignedIn(container, account) }
         }
     }
 }

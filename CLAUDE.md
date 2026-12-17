@@ -418,8 +418,13 @@ settings, and kept across sign-outs and an account switch's wipe.
   unit, and a weight said without a unit is in the app's
   (`parseUtterance(text, language, unit)`, see "Voice"); intents are always in
   kilos.
-- **Not in pounds yet:** the web app (its own strings and settings; a
-  follow-up issue) and the assistant, whose prompts and answers stay in
+- **The web** has the same choice in Settings → Training (`WebPreferences.weightUnit`,
+  localStorage `tung-weight-unit`, not synced). `App` rebuilds the screen when it
+  changes; screens write weights through `container.weight(kg)`/`volume(kg)`/`unitSymbol`,
+  the strings that name the unit take it as a parameter, the input sheet works in the
+  shown unit and returns kilos through `parseWeightToKg`, charts convert before plotting,
+  and voice passes the unit to `parseUtterance` and adds adjustments to a millionth.
+- **Not in pounds:** the assistant, whose prompts and answers stay in
   `weight_kg` (`AiPrompt.kt`), which the app shows converted.
 - **Tests:** core's `WeightUnitTest` and `VoiceGrammarPoundsTest`, data's
   `OngoingWorkoutTest` (the chip in pounds), and `WeightUnitFlowTest`

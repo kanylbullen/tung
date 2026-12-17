@@ -1,11 +1,14 @@
 package io.github.kanylbullen.tung.web
 
+import io.github.kanylbullen.tung.core.WeightUnit
 import io.github.kanylbullen.tung.web.i18n.English
 import io.github.kanylbullen.tung.web.i18n.Swedish
 import io.github.kanylbullen.tung.web.i18n.stringsFor
 import io.github.kanylbullen.tung.web.ui.durationText
 import io.github.kanylbullen.tung.web.ui.lastSyncText
 import io.github.kanylbullen.tung.web.ui.shortDate
+import io.github.kanylbullen.tung.web.ui.volumeText
+import io.github.kanylbullen.tung.web.ui.weightText
 import io.github.kanylbullen.tung.web.ui.wholeNumber
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,6 +33,20 @@ class StringsTest {
         assertEquals("0 min", durationText(-5L, Swedish))
         assertEquals("1 exercise", English.exerciseCount(1))
         assertEquals("5 övningar", Swedish.exerciseCount(5))
+    }
+
+    @Test
+    fun weightsAreWrittenInTheShownUnit() {
+        assertEquals("100", weightText(100.0, "en"))
+        assertEquals("220.46", weightText(100.0, "en", WeightUnit.LB))
+        assertEquals("220,46", weightText(100.0, "sv", WeightUnit.LB))
+        assertEquals(wholeNumber(2205.0, "en"), volumeText(1000.0, "en", WeightUnit.LB), "1 000 kg is 2 204.6 lb")
+        assertEquals("The 7 days before 640 lb", English.weekLast("640", "lb"))
+        assertEquals("De 7 dagarna innan 640 kg", Swedish.weekLast("640", "kg"))
+        assertEquals("3 sets · 960 lb · Est. 1RM 112 lb", English.bestSetLine(3, "960", "112", "lb"))
+        assertEquals("Volume, lb", English.volumeLabel("lb"))
+        assertEquals("Bästa set, lb", Swedish.bestSetLabel("lb"))
+        assertEquals("Est. 1RM, 3 months: from 98 to 112 lb", English.chartSummary("Est. 1RM", "3 months", "98", "112", "lb"))
     }
 
     @Test
