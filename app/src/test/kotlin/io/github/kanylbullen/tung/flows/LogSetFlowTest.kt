@@ -86,6 +86,10 @@ class LogSetFlowTest : FlowTest() {
 
         clickText(logSet("80", "8"))
         waitForDescription(str(Res.string.workout_mark_undone, 1))
+        // Issue #216: the last set is ticked, so it asks what next; the rest keeps running behind it.
+        waitForText(str(Res.string.workout_all_logged_title))
+        screenshot("1b-what-next")
+        dismissAllLogged()
         waitFor(countdown)
         assertTrue(restSecondsLeft() in 85..90)
         // Issue #201: during the rest the button counts it down, so a second tap cannot log again.
@@ -115,6 +119,7 @@ class LogSetFlowTest : FlowTest() {
         // The next tap logs the added set, and the button offers Add set again.
         clickText(logSet("80", "8"))
         waitForDescription(str(Res.string.workout_mark_undone, 2))
+        dismissAllLogged()
         endRestFromButton()
         waitForText(addSet("80", "8"))
         assertEquals(2, activeSets("s.completed = 1"))
@@ -193,6 +198,7 @@ class LogSetFlowTest : FlowTest() {
         for (n in 1..3) {
             clickText(logSet("80", "8"))
             waitForDescription(str(Res.string.workout_mark_undone, n))
+            if (n == 3) dismissAllLogged()
             endRestFromButton()
         }
         waitForText(addSet("80", "8"))

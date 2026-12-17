@@ -351,8 +351,22 @@ abstract class FlowTest {
         waitForDescription(cellAfter)
     }
 
+    /**
+     * Issue #216: ticking the last set asks what next. Waits for that dialog and keeps training,
+     * so the sticky button and the top bar are reachable again.
+     */
+    protected fun dismissAllLogged() {
+        waitForText(str(Res.string.workout_all_logged_title))
+        clickInDialog(str(Res.string.workout_keep_training))
+        waitGone(hasText(str(Res.string.workout_all_logged_title)))
+    }
+
     /** Taps "Finish workout" in the top bar and confirms it in the dialog. */
     protected fun finishWorkout(screenshotStep: String? = null) {
+        // A dialog about the last set that is still open would hide the button and repeat its text.
+        if (compose.onAllNodes(hasText(str(Res.string.workout_all_logged_title))).fetchSemanticsNodes().isNotEmpty()) {
+            dismissAllLogged()
+        }
         clickText(str(Res.string.workout_finish))
         waitFor(isDialog())
         screenshotStep?.let { screenshot(it) }

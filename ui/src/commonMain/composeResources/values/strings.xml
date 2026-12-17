@@ -300,6 +300,8 @@
     <string name="voice_mic_listening">Listening</string>
     <string name="voice_mic_stop">Stop listening</string>
     <string name="voice_mic_tap">Say weight and reps</string>
+    <string name="workout_all_logged_title">All sets logged</string>
+    <string name="workout_all_logged_add_set">Add set · %1$s</string>
     <string name="workout_add_exercise">Add exercise</string>
     <string name="workout_add_set">+ Set</string>
     <string name="workout_add_set_description">Add set to %1$s</string>

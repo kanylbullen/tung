@@ -647,7 +647,15 @@ and touches the exercise, so the new set is current and scrolled into view
 and the next tap is Log set again (`ActiveWorkoutViewModel.addSetFromButton`;
 the UI state's `sticky` is `StickyButton.LogSet` or `AddSet`). A routine
 workout is the same: after its last target set the button offers Add set,
-and Finish stays in the top bar. The old behaviour is still on the wire as
+and Finish stays in the top bar. **Ticking the last set asks what next** (issue #216): a dialog,
+"All sets logged", with Finish workout (opens the finish dialog), Add set for
+the exercise just logged (`addSetFromButton`) and Add exercise (the picker),
+and "Keep training" to dismiss it. It shows once per "all ticked" moment, on
+the change from a set left to none, never when a workout opens with every set
+ticked; a dismissal stays until a set is added or un-ticked. The sticky Add set
+button stays, and the rest timer keeps running behind the dialog. Flow tests
+dismiss it with `dismissAllLogged()`; the watch has no prompt yet.
+The old behaviour is still on the wire as
 `log_set.add_next` (`core.addsNextSet`, never past a routine's `targetSets`,
 `WorkoutDao.routineTargetSets` reads the routine live); no client in the
 repository uses it.
