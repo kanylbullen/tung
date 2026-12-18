@@ -45,6 +45,17 @@ class RestShareTest {
     }
 
     @Test
+    fun aQueuedSyncDoesNotUndoTheWatchsOwnRest() = runBlocking {
+        val local = Local("w1")
+        val follower = local.follower()
+        follower.follow(state("w1", rest))
+        local.sets.clear()
+        local.rest = RestTimer(rest.endsAtMillis + 30_000L, rest.durationMillis)
+        follower.followAgain()
+        assertEquals(0, local.sets.size)
+    }
+
+    @Test
     fun aSkipOnThePhoneClearsTheWatchsRest() = runBlocking {
         val local = Local("w1")
         val follower = local.follower()

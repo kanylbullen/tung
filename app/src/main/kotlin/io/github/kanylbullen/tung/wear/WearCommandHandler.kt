@@ -107,7 +107,9 @@ class WearCommandHandler(
                 // A standalone watch's rest (#215), only for the workout this phone has in progress.
                 val workout = active() ?: return@withLock false
                 if (workout.id != command.workoutId) return@withLock false
-                val timer = command.rest?.toRestTimer()?.takeIf { it.isRunningAt(clock()) }
+                // Only an absent rest clears; one that is malformed or already over (a skewed watch clock) is dropped.
+                val timer = command.rest?.toRestTimer()
+                if (timer != null && (timer.durationMillis <= 0 || !timer.isRunningAt(clock()))) return@withLock false
                 if (restTimer.stored(workout.id) == timer) return@withLock false
                 restTimer.set(workout.id, timer)
                 true

@@ -1688,12 +1688,12 @@ an executor built with `StartedBy.WATCH` would replace it, a follow-up). The wat
 workout is on screen (Wear OS 4+), for its Ongoing Activity and "Rest over".
 
 **One rest on both devices** (issue #215). A rest is two numbers, so a phone and a watch share
-one the same way in both modes: each keeps its own stored rest and alarm (so both buzz at the
+one the same way in both modes (in companion mode the phone owns it: the watch only sends commands): each keeps its own stored rest and alarm (so both buzz at the
 end) and the numbers travel; **the owner is whoever changed it last**. Companion mode already
 was so (the phone's state carries `rest`, `SkipRest`/`AddRest30` go to the phone); what was
 missing is that the phone's workout screen follows a change made by someone else:
 `ActiveWorkoutViewModel` collects `RestTimerStore.observe(workoutId)` and takes over a running
-rest that differs, except for a second after its own write (its writes echo back through the
+rest that differs, except one it wrote itself (its writes echo back through the
 same store, possibly after a newer value was set). **Standalone mode** (both devices have the
 workout through the server): the watch follows the rest in the phone's state
 (`PhoneRestFollower`, from `PhoneStateHandler`, so with the app closed too; core's pure

@@ -42,7 +42,13 @@ class PhoneRestFollower(
     }
 
     /** The watch's workout may have just arrived by a sync: take over the phone's rest for it, as the state said it. */
-    suspend fun followAgain() = lock.withLock { apply(latest, null) }
+    suspend fun followAgain() = lock.withLock {
+        val state = latest
+        // A rest the watch already has is kept (a local skip or +30 s the phone has not echoed yet); only a
+        // workout with no rest of its own takes the phone's as new.
+        val before = state?.workoutId?.takeIf { localRest(it) != null }?.let { state.rest }
+        apply(state, before)
+    }
 
     /** The phone's last known rest, for [shareRestWithPhone]. */
     suspend fun phoneRest(workoutId: String): WatchRest? = lock.withLock { latest?.takeIf { it.workoutId == workoutId }?.rest }
@@ -63,8 +69,8 @@ class PhoneRestFollower(
  * workout in progress ([localRest]: the workout's id with its rest) goes to
  * the phone as a [WatchCommand.SetRest], unless the phone already has that
  * rest, which is what keeps a rest taken over from the phone from echoing back.
- * The first value seen for a workout is the current one and is not a change, so a
- * workout that arrives by a sync never clears the phone's running rest.
+ * The first value seen for a workout never clears the phone's rest (a workout that arrives by a
+ * sync has none yet), but a running rest that differs from the phone's is sent.
  */
 suspend fun shareRestWithPhone(
     localRest: Flow<Pair<String, RestTimer?>?>,
@@ -79,13 +85,13 @@ suspend fun shareRestWithPhone(
             return@collect
         }
         val (workoutId, timer) = current
-        if (seen != workoutId) {
-            seen = workoutId
-            return@collect
-        }
+        val first = seen != workoutId
+        seen = workoutId
         val rest = when (val change = restToSend(timer, phoneRest(workoutId), clock())) {
             is RestChange.Set -> change.timer.toWatch()
-            RestChange.Clear -> null
+            // The first value of a workout is not a change, so it never clears the phone's rest; a rest the
+            // watch changed while the app was stopped still reaches the phone when it starts.
+            RestChange.Clear -> if (first) return@collect else null
             RestChange.Keep -> return@collect
         }
         send(WatchCommand.SetRest(workoutId, rest, UUID.randomUUID().toString(), clock()))
