@@ -80,7 +80,7 @@ class RestShareTest {
     fun aWorkoutThatArrivesNeverClearsThePhonesRunningRest() = runBlocking {
         val sent = mutableListOf<WatchCommand>()
         shareRestWithPhone(
-            localRest = flowOf(null, "w2" to null),
+            localRest = flowOf<Pair<String, RestTimer?>?>(null, "w2" to null),
             phoneRest = { rest },
             send = { sent += it; true },
             clock = { now },
