@@ -279,4 +279,19 @@ sealed interface WatchCommand {
     @Serializable
     @SerialName("add_rest_30")
     data class AddRest30(override val commandId: String, override val sentAt: Long) : WatchCommand
+
+    /**
+     * A standalone watch tells the phone its rest (issue #215): the rest of
+     * [workoutId] is now [rest], or cleared for null. The phone keeps it only
+     * when [workoutId] is its workout in progress, then alerts for it as for
+     * its own. An older phone does not know the type and drops the message.
+     */
+    @Serializable
+    @SerialName("set_rest")
+    data class SetRest(
+        val workoutId: String,
+        val rest: WatchRest?,
+        override val commandId: String,
+        override val sentAt: Long,
+    ) : WatchCommand
 }

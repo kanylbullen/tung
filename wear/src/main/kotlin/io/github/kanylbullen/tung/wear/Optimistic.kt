@@ -34,6 +34,8 @@ fun WatchWorkoutState.applying(command: WatchCommand, nowMillis: Long): WatchWor
     is WatchCommand.SelectSet -> if (set(command.setId)?.completed == false) copy(currentSetId = command.setId) else this
     is WatchCommand.SkipRest -> copy(rest = null)
     is WatchCommand.AddRest30 -> copy(rest = rest?.toRestTimer()?.plus(nowMillis)?.toWatch())
+    // Sent by a standalone watch only; it never reaches the companion screen's guesses.
+    is WatchCommand.SetRest -> this
     is WatchCommand.FinishWorkout -> WatchWorkoutState(routines = routines, updatedAt = updatedAt)
     is WatchCommand.StartWorkout, is WatchCommand.StartRoutine -> this
 }

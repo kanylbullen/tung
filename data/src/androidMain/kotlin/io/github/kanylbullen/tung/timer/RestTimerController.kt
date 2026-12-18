@@ -25,6 +25,8 @@ class RestTimerController(
 
     override suspend fun stored(workoutId: String): RestTimer? = stored.stored(workoutId)
 
+    override fun observe(workoutId: String): Flow<RestTimer?> = stored.observe(workoutId)
+
     /**
      * Makes [timer] the rest timer of [workoutId]: sets (or, for null, cancels)
      * the alarm that ends it and stores it. A new or cleared timer also takes

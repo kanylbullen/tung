@@ -33,6 +33,8 @@ class IosRestTimer(
 
     override suspend fun stored(workoutId: String): RestTimer? = stored.stored(workoutId)
 
+    override fun observe(workoutId: String): Flow<RestTimer?> = stored.observe(workoutId)
+
     /** Replaces the pending (and any delivered) "Rest over" with [timer]'s, or none for null, and stores it. */
     override suspend fun set(workoutId: String, timer: RestTimer?) {
         center.removePendingNotificationRequestsWithIdentifiers(listOf(REQUEST_ID))

@@ -83,9 +83,11 @@ class WatchProtocolTest {
             WatchCommand.AddRest30("c9", 18L),
             WatchCommand.AddSet("we1", "c10", 19L),
             WatchCommand.AddExercise("e1", "c11", 20L),
+            WatchCommand.SetRest("w1", WatchRest(150_000L, 90_000L), "c12", 21L),
+            WatchCommand.SetRest("w1", null, "c13", 22L),
         )
         // One of each subtype, so a new command cannot be added without a round trip here.
-        assertEquals(11, commands.map { it::class }.toSet().size)
+        assertEquals(12, commands.map { it::class }.toSet().size)
         commands.forEach { command ->
             assertEquals(command, WatchProtocol.decodeCommand(WatchProtocol.encodeCommand(command)))
         }
