@@ -85,7 +85,7 @@ class RestShareTest {
             send = { sent += it; true },
             clock = { now },
         )
-        assertEquals(emptyList(), sent)
+        assertEquals(0, sent.size)
     }
 
     @Test
