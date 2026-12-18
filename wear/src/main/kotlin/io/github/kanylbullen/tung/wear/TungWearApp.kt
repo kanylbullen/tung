@@ -152,5 +152,6 @@ private suspend fun shareOwnRest(app: TungWearApp) {
         localRest = own.filter { container.syncAccount.isSignedIn() },
         phoneRest = app.phoneRest::phoneRest,
         send = link::send,
+        onSendFailed = { Log.w(TAG, "The phone did not get the watch's rest (not reachable)") },
     )
 }
