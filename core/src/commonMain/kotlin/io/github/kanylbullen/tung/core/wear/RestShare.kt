@@ -23,7 +23,7 @@ sealed interface RestChange {
 /**
  * The watch follows the phone's rest: [phone] is what the phone's state says
  * now, [previousPhone] what it said before, [local] the watch's own stored
- * rest of the same workout. A running rest that differs is taken over (also
+ * rest of the same workout. A running rest that differs, and that the phone's state did not already have, is taken over (also
  * the first time the state is seen, when the watch opens mid-rest). A rest
  * that goes from running to none is a skip on the phone and clears the local
  * rest, but only when that still is the one the phone had; a state that never
@@ -32,7 +32,9 @@ sealed interface RestChange {
 fun followPhoneRest(phone: WatchRest?, previousPhone: WatchRest?, local: RestTimer?, nowMillis: Long): RestChange {
     val timer = phone?.toRestTimer()
     if (timer != null) {
-        return if (timer.isRunningAt(nowMillis) && timer != local) RestChange.Set(timer) else RestChange.Keep
+        // Only a change in the phone's own state counts: a state republished unchanged (a set logged
+        // there) must not undo a skip or +30 s the watch made and has not yet got through.
+        return if (timer.isRunningAt(nowMillis) && timer != local && phone != previousPhone) RestChange.Set(timer) else RestChange.Keep
     }
     val before = previousPhone?.toRestTimer() ?: return RestChange.Keep
     return if (local != null && local == before && before.isRunningAt(nowMillis)) RestChange.Clear else RestChange.Keep

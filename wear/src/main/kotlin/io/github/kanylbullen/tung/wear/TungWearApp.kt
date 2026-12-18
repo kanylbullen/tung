@@ -145,7 +145,7 @@ private suspend fun shareOwnRest(app: TungWearApp) {
         if (workout == null) {
             flowOf(null)
         } else {
-            container.settings.data.map { workout.id to container.restTimer.stored(workout.id) }
+            container.restTimer.observe(workout.id).map { workout.id to it }
         }
     }
     shareRestWithPhone(

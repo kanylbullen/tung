@@ -22,6 +22,11 @@ class RestShareTest {
     }
 
     @Test
+    fun aStateRepublishedUnchangedDoesNotUndoALocalChange() {
+        assertEquals(RestChange.Keep, followPhoneRest(running.toWatch(), running.toWatch(), later, now))
+    }
+
+    @Test
     fun aRestThatHasEndedIsNotStarted() {
         assertEquals(RestChange.Keep, followPhoneRest(ended.toWatch(), null, null, now))
     }

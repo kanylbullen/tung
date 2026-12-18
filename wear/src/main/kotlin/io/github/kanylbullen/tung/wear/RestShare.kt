@@ -10,7 +10,6 @@ import io.github.kanylbullen.tung.core.wear.restToSend
 import io.github.kanylbullen.tung.core.wear.toWatch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
@@ -64,7 +63,8 @@ class PhoneRestFollower(
  * workout in progress ([localRest]: the workout's id with its rest) goes to
  * the phone as a [WatchCommand.SetRest], unless the phone already has that
  * rest, which is what keeps a rest taken over from the phone from echoing back.
- * The first value is the current one and is not a change.
+ * The first value seen for a workout is the current one and is not a change, so a
+ * workout that arrives by a sync never clears the phone's running rest.
  */
 suspend fun shareRestWithPhone(
     localRest: Flow<Pair<String, RestTimer?>?>,
@@ -72,8 +72,17 @@ suspend fun shareRestWithPhone(
     send: suspend (WatchCommand) -> Boolean,
     clock: () -> Long = System::currentTimeMillis,
 ) {
-    localRest.distinctUntilChanged().drop(1).collect { current ->
-        val (workoutId, timer) = current ?: return@collect
+    var seen: String? = null
+    localRest.distinctUntilChanged().collect { current ->
+        if (current == null) {
+            seen = null
+            return@collect
+        }
+        val (workoutId, timer) = current
+        if (seen != workoutId) {
+            seen = workoutId
+            return@collect
+        }
         val rest = when (val change = restToSend(timer, phoneRest(workoutId), clock())) {
             is RestChange.Set -> change.timer.toWatch()
             RestChange.Clear -> null

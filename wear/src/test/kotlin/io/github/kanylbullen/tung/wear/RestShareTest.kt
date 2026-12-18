@@ -63,7 +63,7 @@ class RestShareTest {
     }
 
     @Test
-    fun aRestTheWatchStartsIsSentOnceAndNotEchoed() = runBlocking {
+    fun aRestTheWatchStartsIsSentOnceEvenWhenStoredTwice() = runBlocking {
         val sent = mutableListOf<WatchCommand>()
         shareRestWithPhone(
             localRest = flowOf("w1" to null, "w1" to rest.toRestTimer(), "w1" to rest.toRestTimer()),
@@ -74,6 +74,18 @@ class RestShareTest {
         val command = sent.single() as WatchCommand.SetRest
         assertEquals("w1", command.workoutId)
         assertEquals(rest, command.rest)
+    }
+
+    @Test
+    fun aWorkoutThatArrivesNeverClearsThePhonesRunningRest() = runBlocking {
+        val sent = mutableListOf<WatchCommand>()
+        shareRestWithPhone(
+            localRest = flowOf(null, "w2" to null),
+            phoneRest = { rest },
+            send = { sent += it; true },
+            clock = { now },
+        )
+        assertEquals(emptyList(), sent)
     }
 
     @Test
