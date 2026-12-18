@@ -67,6 +67,11 @@ but calmer, faster, and yours.
   Live Update chip on Android 16.
 - Log a set by voice ("80 kilo 8"), in English and Swedish, on the device
   with no network.
+- Kilograms or pounds, as a display choice: everything is stored and synced
+  in kilograms, so two devices can show different units of the same log.
+- Log a workout after the fact, with its own date, start and duration, and
+  change them later. A workout with no input for an hour is paused, so a
+  forgotten one stops counting.
 
 **Planning**
 - Routines and programs: fixed weekdays or a rotating split, with "Today" on
@@ -82,12 +87,17 @@ but calmer, faster, and yours.
   do is a new record.
 
 **Everywhere**
+- **iPhone:** the same Compose screens as Android, from the shared `ui/`
+  module. See [`iosApp/README.md`](iosApp/README.md).
+- **Apple Watch:** a SwiftUI app over the shared core, local first and linked
+  with a six-digit code. Not shipped yet.
 - **Wear OS:** log sets from the wrist. Linked to your server with a
   six-digit code, the watch keeps its own log and syncs over Wi-Fi, so the
   phone can stay in the locker. See [`wear/README.md`](wear/README.md).
 - **Web:** an installable PWA that keeps your log in the browser and syncs
   like the phone. See [`web/README.md`](web/README.md).
-- **Sync** with a tung-server, signed in with email and password or Google.
+- **Sync** with a tung-server, signed in with email and password, Google or
+  Apple.
   Newest write wins, row by row, and push wakes your other devices.
 
 **Bring your own**
@@ -131,8 +141,11 @@ instance at [tung.xuper.fun](https://tung.xuper.fun/) and your own.
 | Path | What it is |
 |---|---|
 | [`core/`](core/) | Domain rules, commands, the sync protocol, progress and the import adapters. Kotlin Multiplatform, no Android. |
-| [`data/`](data/) | Room, the repositories, sync, the rest timer and the ongoing notification, shared by the phone and the watch. |
-| [`app/`](app/) | The Android phone app: Jetpack Compose and Material 3. |
+| [`data/`](data/) | Room, the repositories, sync, the rest timer and the ongoing notification, shared by the phone, the watches and the iPhone. Kotlin Multiplatform. |
+| [`data-fixtures/`](data-fixtures/) | Test doubles for data's seams (a fake sync server, in-memory token store, fake Health Connect). Tests only. |
+| [`ui/`](ui/) | The screens Android and iOS share: Compose Multiplatform with Material 3. |
+| [`app/`](app/) | The Android phone app: a thin shell over `ui/`, plus what only Android does (Health Connect, Credential Manager, the Data Layer). |
+| [`iosApp/`](iosApp/README.md) | The iPhone app, a SwiftUI shell around `ui/`, and the Apple Watch app in `iosApp/TungWatch/`. |
 | [`wear/`](wear/README.md) | The Wear OS app. |
 | [`web/`](web/README.md) | The web app: Kotlin/JS with Compose HTML. |
 | [`server/`](server/README.md) | tung-server: Ktor, Exposed and Postgres, with REST, sync and MCP. |
@@ -142,7 +155,8 @@ instance at [tung.xuper.fun](https://tung.xuper.fun/) and your own.
 
 ## Building
 
-You need JDK 21 and an Android SDK with platform 36. The Gradle wrapper
+You need JDK 21 and an Android SDK with platform 36. The iPhone and Apple
+Watch apps need a Mac with Xcode, see [`iosApp/README.md`](iosApp/README.md). The Gradle wrapper
 fetches the rest.
 
 ```sh
@@ -160,6 +174,9 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties   # once, gitignored
 - The server's tests start Postgres in Docker through Testcontainers.
   Without Docker, add `-x :server:test`.
 - The web app is `./gradlew :web:jsBrowserDistribution`.
+- `./gradlew :core:compileKotlinIosArm64 :data:compileKotlinIosArm64
+  :ui:compileKotlinIosArm64` checks that the shared code is iOS-clean, on
+  Linux too.
 - On a machine that prefers IPv6, Gradle may fail to reach Maven. The
   repository already forces IPv4 in `gradle.properties`.
 
