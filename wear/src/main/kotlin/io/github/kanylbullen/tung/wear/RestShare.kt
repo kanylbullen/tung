@@ -6,6 +6,7 @@ import io.github.kanylbullen.tung.core.wear.WatchCommand
 import io.github.kanylbullen.tung.core.wear.WatchRest
 import io.github.kanylbullen.tung.core.wear.WatchWorkoutState
 import io.github.kanylbullen.tung.core.wear.followPhoneRest
+import io.github.kanylbullen.tung.core.wear.isOlderPhoneState
 import io.github.kanylbullen.tung.core.wear.restToSend
 import io.github.kanylbullen.tung.core.wear.toWatch
 import kotlinx.coroutines.flow.Flow
@@ -38,8 +39,7 @@ class PhoneRestFollower(
     suspend fun follow(state: WatchWorkoutState?) = lock.withLock {
         // A snapshot older than the one already seen (the two paths into this class can deliver out of order)
         // must not write over a newer rest.
-        val seen = latest
-        if (state != null && seen != null && state.workoutId == seen.workoutId && state.updatedAt < seen.updatedAt) return@withLock
+        if (state != null && isOlderPhoneState(latest?.updatedAt, state.updatedAt)) return@withLock
         val before = latest?.takeIf { it.workoutId == state?.workoutId }?.rest
         latest = state
         apply(state, before)

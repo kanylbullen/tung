@@ -66,6 +66,16 @@ class RestShareTest {
     }
 
     @Test
+    fun anOlderStateForAnotherWorkoutIsDroppedToo() = runBlocking {
+        val local = Local("w2")
+        val follower = local.follower()
+        follower.follow(state("w1", null, updatedAt = 20L))
+        follower.follow(state("w2", rest, updatedAt = 10L))
+        assertEquals(0, local.sets.size)
+        assertNull(follower.phoneRest("w2"))
+    }
+
+    @Test
     fun aFailedSendIsReported() = runBlocking {
         val failed = mutableListOf<WatchCommand>()
         shareRestWithPhone(
