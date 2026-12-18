@@ -5,6 +5,8 @@ import io.github.kanylbullen.tung.core.sync.SyncChanges
 import io.github.kanylbullen.tung.core.sync.SyncWorkout
 import io.github.kanylbullen.tung.server.mcp.McpDescriptions
 import io.github.kanylbullen.tung.server.mcp.TungMcp
+import io.github.kanylbullen.tung.server.routes.MAX_MCP_BATCH_SIZE
+import io.github.kanylbullen.tung.server.routes.McpSessions
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
@@ -254,5 +256,35 @@ class McpTest {
 
         val get = client.get("/mcp") { bearerAuth(token) }
         assertEquals(HttpStatusCode.MethodNotAllowed, get.status)
+    }
+
+    @Test
+    fun oversizedMcpBatchesAreRefused() = tungTest {
+        val token = client.register()
+        fun pingBatch(count: Int): String =
+            (1..count).joinToString(prefix = "[", postfix = "]") { """{"jsonrpc": "2.0", "id": $it, "method": "ping"}""" }
+
+        val atLimit = client.mcp(token, pingBatch(MAX_MCP_BATCH_SIZE))
+        assertEquals(HttpStatusCode.OK, atLimit.status, atLimit.bodyAsText())
+        assertEquals(MAX_MCP_BATCH_SIZE, ApiJson.parseToJsonElement(atLimit.bodyAsText()).jsonArray.size)
+
+        val overLimit = client.mcp(token, pingBatch(MAX_MCP_BATCH_SIZE + 1))
+        assertEquals(HttpStatusCode.BadRequest, overLimit.status, overLimit.bodyAsText())
+        assertEquals(-32600, overLimit.json()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content.toInt())
+    }
+
+    @Test
+    fun mcpSessionsCapPerUserWithoutEvictingOtherUsers() {
+        var now = 1_000L
+        val sessions = McpSessions(ttlMs = 60_000L, max = 5, maxPerUser = 2, clock = { now })
+        val bob = sessions.create("bob", "2025-06-18")
+        val aliceSessions = mutableListOf<String>()
+        repeat(10) {
+            now += 10L
+            aliceSessions += sessions.create("alice", "2025-06-18")
+        }
+        assertTrue(sessions.touch(bob, "bob"), "Alice's sessions must not evict Bob's")
+        val liveAlice = aliceSessions.filter { sessions.touch(it, "alice") }
+        assertEquals(aliceSessions.takeLast(2), liveAlice)
     }
 }

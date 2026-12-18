@@ -139,25 +139,41 @@ class AppleSignInTest {
     fun anAccountLinkedToGoogleIsHandedOverToAppleNeverJoinedSilently() = appleTest {
         val email = uniqueEmail()
         val googleSub = UUID.randomUUID().toString()
+        val appleSub = "001234.${UUID.randomUUID()}.0002"
         val viaGoogle = google(keys.token(sub = googleSub, email = email))
         assertEquals(HttpStatusCode.OK, viaGoogle.status, viaGoogle.bodyAsText())
         val googleSession = viaGoogle.json()["token"]!!.str
         val userId = viaGoogle.json()["user"]!!.jsonObject["id"]!!.str
 
-        val viaApple = apple(appleToken(email = email))
+        val viaApple = apple(appleToken(sub = appleSub, email = email))
         assertEquals(HttpStatusCode.OK, viaApple.status, viaApple.bodyAsText())
         assertEquals(userId, viaApple.json()["user"]!!.jsonObject["id"]!!.str)
+        val appleSession = viaApple.json()["token"]!!.str
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v1/me") { bearerAuth(googleSession) }.status, "the earlier sessions end")
-        val me = me(viaApple.json()["token"]!!.str)
-        assertTrue(me.flag("google_linked"))
-        assertTrue(me.flag("apple_linked"))
-        // Both ways in reach it from then on.
-        assertEquals(userId, google(keys.token(sub = googleSub, email = email)).json()["user"]!!.jsonObject["id"]!!.str)
+        val meAfterApple = me(appleSession)
+        assertTrue(meAfterApple.flag("apple_linked"))
+        assertFalse(meAfterApple.flag("google_linked"))
+        // The unlinked Google sub cannot sign back in without a verified email handover.
+        val unlinkedGoogle = google(keys.token(sub = googleSub, email = null))
+        assertEquals(HttpStatusCode.Unauthorized, unlinkedGoogle.status)
+        assertEquals("email_not_verified", unlinkedGoogle.errorCode())
 
         // Another Apple ID with the same address is not this account's.
         val other = apple(appleToken(email = email))
         assertEquals(HttpStatusCode.Conflict, other.status)
         assertEquals("apple_account_mismatch", other.errorCode())
+
+        // Signing back in with Google's verified email hands the account back to Google and unlinks Apple.
+        val backToGoogle = google(keys.token(sub = googleSub, email = email))
+        assertEquals(HttpStatusCode.OK, backToGoogle.status, backToGoogle.bodyAsText())
+        assertEquals(userId, backToGoogle.json()["user"]!!.jsonObject["id"]!!.str)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v1/me") { bearerAuth(appleSession) }.status, "the Apple sessions end")
+        val meAfterGoogle = me(backToGoogle.json()["token"]!!.str)
+        assertTrue(meAfterGoogle.flag("google_linked"))
+        assertFalse(meAfterGoogle.flag("apple_linked"))
+        val unlinkedApple = apple(appleToken(sub = appleSub, email = null))
+        assertEquals(HttpStatusCode.Unauthorized, unlinkedApple.status)
+        assertEquals("email_not_verified", unlinkedApple.errorCode())
     }
 
     @Test

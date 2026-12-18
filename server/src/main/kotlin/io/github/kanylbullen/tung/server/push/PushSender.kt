@@ -5,7 +5,6 @@ import io.github.kanylbullen.tung.core.sync.PushTransport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.io.IOException
@@ -84,7 +83,7 @@ class UnifiedPushSender(private val http: HttpClient, private val guard: Endpoin
      * of the answer and gives up after [PUSH_TIMEOUT] in all.
      */
     override suspend fun send(endpoint: String): PushOutcome {
-        withContext(Dispatchers.IO) { guard.refusal(endpoint) }?.let { return PushOutcome.Failed("refused: $it") }
+        guard.check(endpoint)?.let { return PushOutcome.Failed("refused: $it") }
         val request = try {
             HttpRequest.newBuilder(URI(endpoint))
                 .timeout(PUSH_TIMEOUT)

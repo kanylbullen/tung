@@ -3,14 +3,23 @@ package io.github.kanylbullen.tung.server
 import io.github.kanylbullen.tung.server.push.EndpointGuard
 import io.github.kanylbullen.tung.server.push.FcmSender
 import io.github.kanylbullen.tung.server.push.FcmServiceAccount
+import io.github.kanylbullen.tung.server.push.HostResolver
 import io.github.kanylbullen.tung.server.push.PushOutcome
 import io.github.kanylbullen.tung.server.push.UnifiedPushSender
 import io.github.kanylbullen.tung.server.push.isInternal
 import io.github.kanylbullen.tung.server.push.pushHttpClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.UnknownHostException
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -158,5 +167,81 @@ class PushSenderTest {
         }
         assertTrue("AAAA" !in badKey.message.orEmpty(), "the key never appears in a message")
         assertFailsWith<ConfigException> { config("""{"type": "authorized_user", "project_id": "p"}""") }
+    }
+
+    @Test
+    fun slowAndSaturatedDnsIsBoundedAndIsolatedFromDispatchersIo() = runBlocking {
+        val started = CountDownLatch(2)
+        val release = CountDownLatch(1)
+        val hangingResolver = HostResolver { host ->
+            when (host) {
+                "slow.example.org", "slow2.example.org" -> {
+                    started.countDown()
+                    try {
+                        release.await(5, TimeUnit.SECONDS)
+                    } catch (_: InterruptedException) {
+                        // cancelled on timeout or guard.close()
+                    }
+                    listOf(InetAddress.getByName("159.203.148.75"))
+                }
+                "fast.example.org" -> listOf(InetAddress.getByName("159.203.148.75"))
+                else -> throw UnknownHostException(host)
+            }
+        }
+
+        // 1. Timeout in EndpointGuard.check and UnifiedPushSender.send
+        EndpointGuard(
+            allowPrivate = false,
+            resolver = HostResolver {
+                Thread.sleep(500)
+                listOf(InetAddress.getByName("159.203.148.75"))
+            },
+            lookupTimeout = Duration.ofMillis(80),
+            maxConcurrentLookups = 2,
+            maxLookupsPerOwner = 1,
+        ).use { timedOutGuard ->
+            val checkReason = assertNotNull(timedOutGuard.check("https://timeout.example.org/up", ownerKey = "alice"))
+            assertTrue("too long" in checkReason, checkReason)
+            val senderOutcome = UnifiedPushSender(pushHttpClient(), timedOutGuard).send("https://timeout.example.org/up")
+            assertIs<PushOutcome.Failed>(senderOutcome)
+            assertTrue("too long" in senderOutcome.reason, senderOutcome.reason)
+        }
+
+        // 2. Per-owner cap + global pool cap + Dispatchers.IO non-starvation
+        EndpointGuard(
+            allowPrivate = false,
+            resolver = hangingResolver,
+            lookupTimeout = Duration.ofSeconds(3),
+            maxConcurrentLookups = 2,
+            maxLookupsPerOwner = 1,
+        ).use { guard ->
+            val slow1 = async { guard.check("https://slow.example.org/up", ownerKey = "alice") }
+            assertTrue(withContext(Dispatchers.Default) {
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+                while (started.count > 1 && System.nanoTime() < deadline) Thread.sleep(5)
+                started.count <= 1
+            })
+
+            // Same owner cannot start a second concurrent lookup, while another owner succeeds cleanly.
+            val ownerBusy = assertNotNull(guard.check("https://fast.example.org/up", ownerKey = "alice"))
+            assertTrue("already in progress" in ownerBusy, ownerBusy)
+            assertNull(guard.check("https://fast.example.org/up", ownerKey = "bob"))
+
+            // Saturate the second global slot too with bob.
+            val slow2 = async { guard.check("https://slow2.example.org/up", ownerKey = "bob") }
+            assertTrue(withContext(Dispatchers.Default) {
+                started.await(2, TimeUnit.SECONDS)
+            })
+
+            // Global pool full: third owner fails fast, while Dispatchers.IO remains free.
+            val globalBusy = assertNotNull(guard.check("https://fast.example.org/up", ownerKey = "carol"))
+            assertTrue("already in progress" in globalBusy, globalBusy)
+            val ioRan = withTimeoutOrNull(500) { withContext(Dispatchers.IO) { "ok" } }
+            assertEquals("ok", ioRan, "Dispatchers.IO must not be starved by saturated DNS lookups")
+
+            release.countDown()
+            assertNull(slow1.await())
+            assertNull(slow2.await())
+        }
     }
 }

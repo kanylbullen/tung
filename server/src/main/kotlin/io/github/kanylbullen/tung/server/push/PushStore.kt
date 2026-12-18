@@ -14,8 +14,6 @@ import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.update
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.net.URI
 import java.sql.Connection
 
@@ -51,8 +49,8 @@ class PushStore(
         val endpoint = request.endpoint.trim()
         validatePushEndpoint(deviceId, transport, endpoint)
         if (transport == PushTransport.UNIFIED_PUSH) {
-            // May resolve the host: off the request thread.
-            withContext(Dispatchers.IO) { guard.refusal(endpoint) }?.let {
+            // Bounded lookup off Dispatchers.IO so hanging DNS cannot starve DB transactions.
+            guard.check(endpoint, ownerKey = userId)?.let {
                 throw badRequest("The server will not send pushes to this endpoint: $it.", INVALID_ENDPOINT)
             }
         }
