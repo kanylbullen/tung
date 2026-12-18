@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://apps.apple.com/app/tung-strength-log/id6829834806"><img src="server/src/main/resources/site/badges/app-store-en.svg" alt="Download on the App Store" height="60"></a>
+  <a href="https://apps.apple.com/app/tung-strength-log/id6829834806"><img src="docs/badges/app-store-en.svg" alt="Download on the App Store" height="60"></a>
   <a href="https://play.google.com/store/apps/details?id=io.github.kanylbullen.tung"><img src="server/src/main/resources/site/badges/google-play-en.png" alt="Get it on Google Play" height="60"></a>
-  <a href="https://tung.xuper.fun/app/"><img src="server/src/main/resources/site/badges/open-web-app-en.svg" alt="Open web app" height="60"></a>
+  <a href="https://tung.xuper.fun/app/"><img src="docs/badges/open-web-app-en.svg" alt="Open web app" height="60"></a>
 </p>
 
 <p align="center">
