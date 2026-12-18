@@ -14,7 +14,7 @@ class RestShareTest {
     private val now = 100_000L
     private val rest = WatchRest(endsAtMillis = 150_000L, durationMillis = 90_000L)
 
-    private fun state(workoutId: String?, rest: WatchRest?) = WatchWorkoutState(workoutId = workoutId, rest = rest, updatedAt = 0L)
+    private fun state(workoutId: String?, rest: WatchRest?, updatedAt: Long = 0L) = WatchWorkoutState(workoutId = workoutId, rest = rest, updatedAt = updatedAt)
 
     private class Local(var workoutId: String?, var rest: RestTimer? = null) {
         val sets = mutableListOf<Pair<String, RestTimer?>>()
@@ -53,6 +53,29 @@ class RestShareTest {
         local.rest = RestTimer(rest.endsAtMillis + 30_000L, rest.durationMillis)
         follower.followAgain()
         assertEquals(0, local.sets.size)
+    }
+
+    @Test
+    fun anOlderStateNeverOverwritesANewerOne() = runBlocking {
+        val local = Local("w1")
+        val follower = local.follower()
+        follower.follow(state("w1", null, updatedAt = 20L))
+        follower.follow(state("w1", rest, updatedAt = 10L))
+        assertEquals(0, local.sets.size)
+        assertNull(follower.phoneRest("w1"))
+    }
+
+    @Test
+    fun aFailedSendIsReported() = runBlocking {
+        val failed = mutableListOf<WatchCommand>()
+        shareRestWithPhone(
+            localRest = flowOf("w1" to null, "w1" to rest.toRestTimer()),
+            phoneRest = { null },
+            send = { false },
+            clock = { now },
+            onSendFailed = { failed += it },
+        )
+        assertEquals(1, failed.size)
     }
 
     @Test

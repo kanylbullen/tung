@@ -36,6 +36,10 @@ class PhoneRestFollower(
 
     /** The phone's [state] arrived (null: its DataItem is gone). */
     suspend fun follow(state: WatchWorkoutState?) = lock.withLock {
+        // A snapshot older than the one already seen (the two paths into this class can deliver out of order)
+        // must not write over a newer rest.
+        val seen = latest
+        if (state != null && seen != null && state.workoutId == seen.workoutId && state.updatedAt < seen.updatedAt) return@withLock
         val before = latest?.takeIf { it.workoutId == state?.workoutId }?.rest
         latest = state
         apply(state, before)
@@ -77,6 +81,7 @@ suspend fun shareRestWithPhone(
     phoneRest: suspend (workoutId: String) -> WatchRest?,
     send: suspend (WatchCommand) -> Boolean,
     clock: () -> Long = System::currentTimeMillis,
+    onSendFailed: (WatchCommand) -> Unit = {},
 ) {
     var seen: String? = null
     localRest.distinctUntilChanged().collect { current ->
@@ -94,6 +99,7 @@ suspend fun shareRestWithPhone(
             RestChange.Clear -> if (first) return@collect else null
             RestChange.Keep -> return@collect
         }
-        send(WatchCommand.SetRest(workoutId, rest, UUID.randomUUID().toString(), clock()))
+        val command = WatchCommand.SetRest(workoutId, rest, UUID.randomUUID().toString(), clock())
+        if (!send(command)) onSendFailed(command)
     }
 }
