@@ -56,6 +56,9 @@ import kotlinx.serialization.json.putJsonObject
 /** The largest JSON-RPC body `/mcp` reads. A plan of 50 sets for a dozen exercises is a few kilobytes. */
 private const val MAX_MCP_BODY_BYTES = 1L * 1024 * 1024
 
+/** The most JSON-RPC messages one batch request to `/mcp` may hold. */
+const val MAX_MCP_BATCH_SIZE = 20
+
 private const val SESSION_HEADER = "Mcp-Session-Id"
 private const val PROTOCOL_HEADER = "MCP-Protocol-Version"
 
@@ -98,19 +101,44 @@ class ExchangeTransport : AbstractTransport() {
 class McpSessions(
     private val ttlMs: Long = 24 * 3_600_000L,
     private val max: Int = 10_000,
+    private val maxPerUser: Int = 32,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private class Session(val userId: String, val protocolVersion: String, @Volatile var lastSeen: Long)
 
     private val sessions = ConcurrentHashMap<String, Session>()
+    private val byUser = HashMap<String, LinkedHashSet<String>>()
     private val random = SecureRandom()
 
+    @Synchronized
     fun create(userId: String, protocolVersion: String): String {
         val now = clock()
-        sessions.entries.removeIf { now - it.value.lastSeen > ttlMs }
-        if (sessions.size >= max) sessions.entries.minByOrNull { it.value.lastSeen }?.let { sessions.remove(it.key) }
+        val it = sessions.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            if (now - entry.value.lastSeen > ttlMs) {
+                it.remove()
+                removeUserIndex(entry.value.userId, entry.key)
+            }
+        }
+        val userIds = byUser[userId]
+        if (userIds != null) {
+            while (userIds.size >= maxPerUser) {
+                val oldest = userIds.minByOrNull { sessions[it]?.lastSeen ?: Long.MIN_VALUE } ?: break
+                userIds.remove(oldest)
+                sessions.remove(oldest)
+            }
+            if (userIds.isEmpty()) byUser.remove(userId)
+        }
+        if (sessions.size >= max) {
+            sessions.entries.minByOrNull { it.value.lastSeen }?.let { oldest ->
+                sessions.remove(oldest.key)
+                removeUserIndex(oldest.value.userId, oldest.key)
+            }
+        }
         val id = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(24).also(random::nextBytes))
         sessions[id] = Session(userId, protocolVersion, now)
+        byUser.getOrPut(userId) { LinkedHashSet() }.add(id)
         return id
     }
 
@@ -119,14 +147,31 @@ class McpSessions(
         val session = sessions[id] ?: return false
         val now = clock()
         if (session.userId != userId || now - session.lastSeen > ttlMs) {
-            if (session.userId == userId) sessions.remove(id)
+            if (session.userId == userId) {
+                synchronized(this) {
+                    sessions.remove(id)
+                    removeUserIndex(userId, id)
+                }
+            }
             return false
         }
         session.lastSeen = now
         return true
     }
 
-    fun end(id: String, userId: String): Boolean = if (sessions[id]?.userId == userId) sessions.remove(id) != null else false
+    @Synchronized
+    fun end(id: String, userId: String): Boolean {
+        if (sessions[id]?.userId != userId) return false
+        val removed = sessions.remove(id) != null
+        if (removed) removeUserIndex(userId, id)
+        return removed
+    }
+
+    private fun removeUserIndex(userId: String, id: String) {
+        val set = byUser[userId] ?: return
+        set.remove(id)
+        if (set.isEmpty()) byUser.remove(userId)
+    }
 }
 
 /**
@@ -150,6 +195,12 @@ fun Route.mcpRoutes(config: ServerConfig, accounts: Accounts, mcp: TungMcp, tran
             else -> listOf(body)
         }
         if (items.isEmpty()) return@post call.respondRpc(HttpStatusCode.BadRequest, rpcError(null, -32600, "Invalid request: an empty batch."))
+        if (items.size > MAX_MCP_BATCH_SIZE) {
+            return@post call.respondRpc(
+                HttpStatusCode.BadRequest,
+                rpcError(null, -32600, "Invalid request: a batch can hold at most $MAX_MCP_BATCH_SIZE messages."),
+            )
+        }
         val initializing = items.any { (it as? JsonObject)?.get("method")?.jsonPrimitive?.contentOrNull == "initialize" }
         val sessionId = call.request.headers[SESSION_HEADER]
         if (!initializing && sessionId != null && !sessions.touch(sessionId, principal.userId)) {

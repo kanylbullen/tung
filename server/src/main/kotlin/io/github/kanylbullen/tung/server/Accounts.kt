@@ -278,6 +278,7 @@ class Accounts(
             val now = clock()
             Users.update({ (Users.id eq userId) and column.isNull() }) {
                 it[column] = identity.sub
+                for (other in IdProvider.entries) if (other != provider) it[other.column] = null
                 it[passwordHash] = null
                 it[emailVerifiedAt] = now
             }

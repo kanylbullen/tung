@@ -95,6 +95,7 @@ fun Application.module(config: ServerConfig, db: Db = Db.connect(config)) {
     attributes.put(PushServiceKey, push)
     monitor.subscribe(ApplicationStopped) {
         push.close()
+        pushGuard.close()
         db.close()
     }
 
