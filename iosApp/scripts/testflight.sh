@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Archives the iPhone app and uploads it to App Store Connect for TestFlight.
+# Archives the iPhone app (with the Apple Watch app inside) and uploads it to App Store Connect for TestFlight.
 # Run on the Mac from the repository root:
 #
 #   ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_….p8 \
@@ -52,6 +52,11 @@ xcodebuild archive \
   CURRENT_PROJECT_VERSION="$build_number"
 
 app="$out/Tung.xcarchive/Products/Applications/Tung.app"
+# The embedded Apple Watch app first: codesign refuses an app whose nested
+# bundle is unsigned. It has no entitlements; the export signs it properly.
+for watch in "$app"/Watch/*.app; do
+  [ -d "$watch" ] && codesign --force --sign - --timestamp=none "$watch"
+done
 codesign --force --sign - --timestamp=none --generate-entitlement-der \
   --entitlements Tung/Tung.entitlements "$app"
 

@@ -80,7 +80,9 @@ xcrun simctl launch booted io.github.kanylbullen.tung.watchkitapp -demo workout
 ```
 
 `-demo workout` (debug builds only) starts a demo routine; `-demo rest` also
-logs its first set. It is not embedded in the iPhone app yet.
+logs its first set. The iPhone app embeds it (its `Watch/` folder), so a
+`-scheme Tung` build or archive builds the watch app first and
+`scripts/testflight.sh` uploads both.
 
 ## TestFlight
 
