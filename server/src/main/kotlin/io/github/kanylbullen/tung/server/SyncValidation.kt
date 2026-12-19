@@ -37,15 +37,8 @@ private val IMPORT_SOURCE = Regex("[a-z0-9_]{1,40}")
  * Throws 400 `invalid_rows` naming every offending row (the first
  * [MAX_LISTED_PROBLEMS]); nothing is written then.
  */
-/**
- * How far ahead of the server's clock a pushed `updated_at` or `deleted_at` may be.
- * A row stamped later could never be changed again: every write needs a strictly newer stamp.
- */
-const val MAX_CLOCK_AHEAD_MILLIS = 24L * 60 * 60 * 1000
-
-fun validateSync(cursor: Long, changes: SyncChanges, catalogueIds: Set<String>, nowMillis: Long = System.currentTimeMillis()) {
+fun validateSync(cursor: Long, changes: SyncChanges, catalogueIds: Set<String>) {
     val problems = mutableListOf<String>()
-    val latest = nowMillis + MAX_CLOCK_AHEAD_MILLIS
     if (cursor < 0) problems += "cursor must be 0 or more"
 
     fun <R> table(name: String, rows: List<R>, id: (R) -> String, updatedAt: (R) -> Long, deletedAt: (R) -> Long?, live: Checks.(R) -> Unit) {
@@ -56,10 +49,8 @@ fun validateSync(cursor: Long, changes: SyncChanges, catalogueIds: Set<String>, 
             if (!isUuid(rowId)) checks.fail("id must be a lower-case UUID")
             if (!seen.add(rowId)) checks.fail("the id appears twice in $name")
             if (updatedAt(row) < 0) checks.fail("updated_at must be epoch milliseconds")
-            else if (updatedAt(row) > latest) checks.fail("updated_at is too far in the future")
             val deleted = deletedAt(row)
             if (deleted != null && deleted < 0) checks.fail("deleted_at must be epoch milliseconds")
-            else if (deleted != null && deleted > latest) checks.fail("deleted_at is too far in the future")
             if (deleted == null) checks.live(row)
             if (checks.reasons.isNotEmpty()) problems += "$name[$i] ($rowId): ${checks.reasons.joinToString(", ")}"
         }
@@ -184,4 +175,35 @@ class Checks {
         val result = validate(command)
         if (result is Validation.Invalid) reasons += result.reasons
     }
+}
+
+/**
+ * How far ahead of the server's clock a pushed `updated_at` or `deleted_at`
+ * may be. A row stamped later could never be changed again, since every write
+ * needs a strictly newer stamp.
+ */
+const val MAX_CLOCK_AHEAD_MILLIS = 24L * 60 * 60 * 1000
+
+/**
+ * Pulls every `updated_at` and `deleted_at` that is more than
+ * [MAX_CLOCK_AHEAD_MILLIS] ahead of [nowMillis] back to that limit. Clamped
+ * rather than rejected: a 400 is terminal for the client's sync loop, so a
+ * device that once had a wrong clock would be stuck for ever. The client
+ * clears its dirty flag for what it pushed and a later pull brings the
+ * clamped row back, which is older than its own and so is ignored there.
+ */
+fun clampFutureStamps(changes: SyncChanges, nowMillis: Long): SyncChanges {
+    val latest = nowMillis + MAX_CLOCK_AHEAD_MILLIS
+    fun Long.cap() = if (this > latest) latest else this
+    fun Long?.capOrNull() = this?.cap()
+    return changes.copy(
+        exercises = changes.exercises.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        workouts = changes.workouts.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        workoutExercises = changes.workoutExercises.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        sets = changes.sets.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        routines = changes.routines.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        routineExercises = changes.routineExercises.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        programs = changes.programs.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        programDays = changes.programDays.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+    )
 }
