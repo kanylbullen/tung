@@ -65,4 +65,15 @@ class RestShareTest {
         assertEquals(RestChange.Keep, restToSend(null, null, now))
         assertEquals(RestChange.Keep, restToSend(null, ended.toWatch(), now))
     }
+
+    @Test
+    fun anOlderPhoneStateIsRecognisedWhateverTheWorkout() {
+        assertEquals(false, isOlderPhoneState(null, 5L))
+        assertEquals(true, isOlderPhoneState(20L, 10L))
+        assertEquals(false, isOlderPhoneState(20L, 20L))
+        assertEquals(false, isOlderPhoneState(20L, 30L))
+        assertEquals(true, isNewerPhoneState(null, 5L))
+        assertEquals(false, isNewerPhoneState(20L, 20L))
+        assertEquals(true, isNewerPhoneState(20L, 21L))
+    }
 }

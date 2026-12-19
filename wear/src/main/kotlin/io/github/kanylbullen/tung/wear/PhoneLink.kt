@@ -10,6 +10,7 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import io.github.kanylbullen.tung.core.wear.WatchCommand
 import io.github.kanylbullen.tung.core.wear.WatchProtocol
+import io.github.kanylbullen.tung.core.wear.isNewerPhoneState
 import io.github.kanylbullen.tung.core.wear.WatchWorkoutState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
@@ -40,7 +41,7 @@ class PhoneLink(context: Context) : WatchBackend {
             val last = newest
             when {
                 state == null -> if (last == null) trySend(null)
-                last == null || state.updatedAt > last -> {
+                isNewerPhoneState(last, state.updatedAt) -> {
                     newest = state.updatedAt
                     trySend(state)
                 }

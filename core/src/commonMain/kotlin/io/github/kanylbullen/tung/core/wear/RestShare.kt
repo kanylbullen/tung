@@ -55,3 +55,18 @@ fun restToSend(local: RestTimer?, phone: WatchRest?, nowMillis: Long): RestChang
         else -> RestChange.Keep
     }
 }
+
+/**
+ * Whether a phone state published at [incoming] is older than the newest one seen,
+ * [newest] (null: none yet). Both are the phone's own clock, whichever workout the
+ * states are for, so a late older snapshot never replaces a newer one. The watch's
+ * follower drops such a state; an equal one passes (see [isNewerPhoneState]).
+ */
+fun isOlderPhoneState(newest: Long?, incoming: Long): Boolean = newest != null && incoming < newest
+
+/**
+ * Whether a phone state published at [incoming] is strictly newer than the newest
+ * one already delivered, [newest] (null: none yet): what the Data Layer reader
+ * forwards, so the same state is never delivered twice.
+ */
+fun isNewerPhoneState(newest: Long?, incoming: Long): Boolean = newest == null || incoming > newest
