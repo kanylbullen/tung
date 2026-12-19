@@ -41,6 +41,7 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
 import io.ktor.server.plugins.ratelimit.RateLimit
+import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.routing.routing
 import io.ktor.util.AttributeKey
@@ -162,6 +163,12 @@ fun Application.module(config: ServerConfig, db: Db = Db.connect(config)) {
     install(CallLogging) {
         level = Level.INFO
         filter { it.request.path() != "/healthz" }
+        // `DELETE /api/v1/testers/{email}` carries an address in the path: never log it.
+        format { call ->
+            val path = call.request.path()
+            val shown = if (path.startsWith("/api/v1/testers/")) "/api/v1/testers/{email}" else path
+            "${call.response.status()}: ${call.request.httpMethod.value} - $shown"
+        }
     }
     // Bearer tokens, no cookies: any origin may call the API with a token it holds.
     install(CORS) {

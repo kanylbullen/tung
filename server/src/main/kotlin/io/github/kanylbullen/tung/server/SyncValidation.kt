@@ -37,8 +37,15 @@ private val IMPORT_SOURCE = Regex("[a-z0-9_]{1,40}")
  * Throws 400 `invalid_rows` naming every offending row (the first
  * [MAX_LISTED_PROBLEMS]); nothing is written then.
  */
-fun validateSync(cursor: Long, changes: SyncChanges, catalogueIds: Set<String>) {
+/**
+ * How far ahead of the server's clock a pushed `updated_at` or `deleted_at` may be.
+ * A row stamped later could never be changed again: every write needs a strictly newer stamp.
+ */
+const val MAX_CLOCK_AHEAD_MILLIS = 24L * 60 * 60 * 1000
+
+fun validateSync(cursor: Long, changes: SyncChanges, catalogueIds: Set<String>, nowMillis: Long = System.currentTimeMillis()) {
     val problems = mutableListOf<String>()
+    val latest = nowMillis + MAX_CLOCK_AHEAD_MILLIS
     if (cursor < 0) problems += "cursor must be 0 or more"
 
     fun <R> table(name: String, rows: List<R>, id: (R) -> String, updatedAt: (R) -> Long, deletedAt: (R) -> Long?, live: Checks.(R) -> Unit) {
@@ -49,8 +56,10 @@ fun validateSync(cursor: Long, changes: SyncChanges, catalogueIds: Set<String>) 
             if (!isUuid(rowId)) checks.fail("id must be a lower-case UUID")
             if (!seen.add(rowId)) checks.fail("the id appears twice in $name")
             if (updatedAt(row) < 0) checks.fail("updated_at must be epoch milliseconds")
+            else if (updatedAt(row) > latest) checks.fail("updated_at is too far in the future")
             val deleted = deletedAt(row)
             if (deleted != null && deleted < 0) checks.fail("deleted_at must be epoch milliseconds")
+            else if (deleted != null && deleted > latest) checks.fail("deleted_at is too far in the future")
             if (deleted == null) checks.live(row)
             if (checks.reasons.isNotEmpty()) problems += "$name[$i] ($rowId): ${checks.reasons.joinToString(", ")}"
         }

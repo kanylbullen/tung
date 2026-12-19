@@ -256,6 +256,20 @@ class SyncTest {
     }
 
     @Test
+    fun aFarFutureUpdatedAtIsRejectedAndNothingIsWritten() = tungTest {
+        val token = client.register()
+        val graph = Graph()
+        val farAhead = System.currentTimeMillis() + 2 * MAX_CLOCK_AHEAD_MILLIS
+        val response = client.sync(token, 0, SyncChanges(workouts = listOf(graph.workout.copy(updatedAt = farAhead))))
+        assertEquals(HttpStatusCode.BadRequest, response.status, response.bodyAsText())
+        assertEquals("invalid_rows", response.errorCode())
+        assertTrue("too far in the future" in response.bodyAsText(), response.bodyAsText())
+        val tombstone = client.sync(token, 0, SyncChanges(workouts = listOf(graph.workout.copy(deletedAt = farAhead))))
+        assertEquals(HttpStatusCode.BadRequest, tombstone.status, tombstone.bodyAsText())
+        assertTrue(client.synced(token, 0).changes.isEmpty())
+    }
+
+    @Test
     fun aChildWithoutItsParentIsRejectedAndNothingIsWritten() = tungTest {
         val token = client.register()
         val graph = Graph()
@@ -263,6 +277,7 @@ class SyncTest {
         val response = client.sync(token, 0, graph.changes.copy(sets = graph.sets + orphan))
         assertEquals(HttpStatusCode.Conflict, response.status, response.bodyAsText())
         assertEquals("missing_parent", response.errorCode())
+        assertTrue("violates" !in response.bodyAsText() && "constraint" !in response.bodyAsText())
         assertTrue(orphan.id in response.bodyAsText() && orphan.workoutExerciseId!! in response.bodyAsText(), response.bodyAsText())
         assertTrue(client.synced(token, 0).changes.isEmpty(), "the whole request was rolled back")
 

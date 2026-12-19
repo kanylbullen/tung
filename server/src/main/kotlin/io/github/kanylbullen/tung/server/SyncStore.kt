@@ -48,6 +48,7 @@ import java.sql.Types
 class SyncStore(private val db: Db, catalogue: List<CoreExercise>) {
 
     private val catalogue: Map<String, CoreExercise> = catalogue.associateBy { catalogExerciseId(it.key) }
+    private val log = org.slf4j.LoggerFactory.getLogger(SyncStore::class.java)
 
     suspend fun sync(userId: String, request: SyncRequest): SyncResponse {
         validateSync(request.cursor, request.changes, catalogue.keys)
@@ -68,7 +69,8 @@ class SyncStore(private val db: Db, catalogue: List<CoreExercise>) {
         } catch (e: SQLException) {
             // The deferred foreign keys, checked at commit: only reachable if checkParents missed a case.
             if (generateSequence<Throwable>(e) { it.cause }.any { it is SQLException && it.sqlState == FOREIGN_KEY_VIOLATION }) {
-                throw conflict("missing_parent", "A row refers to a parent that does not exist: ${e.message}")
+                log.warn("Sync commit failed on a foreign key: {}", e.message)
+                throw conflict("missing_parent", "A row refers to a parent that does not exist. Nothing was written.")
             }
             throw e
         }
