@@ -1,5 +1,6 @@
 package io.github.kanylbullen.tung.server
 
+import io.github.kanylbullen.tung.server.oauth.ConsentPage
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
@@ -380,5 +381,27 @@ class OAuthTest {
         assertEquals("slow_down", limited.json()["error"]!!.str, "RFC 6749's shape, which an OAuth client reads")
         // The sign-in routes keep their own budget.
         assertEquals(HttpStatusCode.Created, client.post("/api/v1/auth/register") { jsonBody("""{"email": "${uniqueEmail()}", "password": "long enough"}""") }.status)
+    }
+
+    @Test
+    fun consentFooterKeepsSchemeForNonHttpsRedirects() {
+        assertEquals("claude.ai", ConsentPage.redirectTarget("https://claude.ai/api/mcp/auth_callback"))
+        assertEquals("http://localhost:33418", ConsentPage.redirectTarget("http://localhost:33418/callback"))
+        assertEquals("evil://claude.ai", ConsentPage.redirectTarget("evil://claude.ai/callback"))
+        assertEquals("myapp:", ConsentPage.redirectTarget("myapp:/callback"))
+
+        val html = ConsentPage.render(
+            ConsentPage.Request(
+                clientId = "c1",
+                clientName = "Client",
+                redirectUri = "evil://claude.ai/callback",
+                state = "st",
+                scope = "read",
+                codeChallenge = "a".repeat(43),
+                resource = null,
+            ),
+            csrf = "csrf-token",
+        )
+        assertTrue("Allowing sends you back to evil://claude.ai." in html, html)
     }
 }

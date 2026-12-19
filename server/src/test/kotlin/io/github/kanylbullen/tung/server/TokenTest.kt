@@ -96,4 +96,31 @@ class TokenTest {
         }
         assertEquals(HttpStatusCode.BadRequest, noName.status)
     }
+
+    @Test
+    fun nonSessionWriteTokenCannotManageTokensButCanLogout() = tungTest {
+        val session = client.register()
+        val sessionTokenId = client.get("/api/v1/tokens") { bearerAuth(session) }
+            .json()["tokens"]!!.jsonArray.single().jsonObject["id"]!!.str
+        val apiToken = client.post("/api/v1/tokens") {
+            bearerAuth(session)
+            jsonBody("""{"name": "my script", "scope": "write"}""")
+        }.json()["token"]!!.str
+
+        val mint = client.post("/api/v1/tokens") {
+            bearerAuth(apiToken)
+            jsonBody("""{"name": "another script", "scope": "write"}""")
+        }
+        assertEquals(HttpStatusCode.Forbidden, mint.status)
+        assertEquals("session_required", mint.errorCode())
+
+        val revokeSession = client.delete("/api/v1/tokens/$sessionTokenId") { bearerAuth(apiToken) }
+        assertEquals(HttpStatusCode.Forbidden, revokeSession.status)
+        assertEquals("session_required", revokeSession.errorCode())
+        assertEquals(HttpStatusCode.OK, client.get("/api/v1/me") { bearerAuth(session) }.status)
+
+        assertEquals(HttpStatusCode.NoContent, client.post("/api/v1/auth/logout") { bearerAuth(apiToken) }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v1/me") { bearerAuth(apiToken) }.status)
+        assertEquals(HttpStatusCode.OK, client.get("/api/v1/me") { bearerAuth(session) }.status)
+    }
 }

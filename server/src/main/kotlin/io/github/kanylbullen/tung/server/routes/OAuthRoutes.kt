@@ -138,12 +138,15 @@ fun Route.oauthRoutes(config: ServerConfig, accounts: Accounts, store: OAuthStor
                 )
             }
             var guard: (Transaction.() -> Unit)? = null
-            val userId = if (form["google_ticket"] != null) {
+            val googleTicket = form["google_ticket"]
+            val userId = if (googleTicket != null) {
                 // Signed in with Google on /oauth/google: the ticket names the user, bound to this browser's CSRF token.
-                googleConsent.readTicket(form["google_ticket"], cookie, request.clientId) ?: return@post call.respondPage(
+                val ticket = googleConsent.readTicket(googleTicket, cookie, request.clientId) ?: return@post call.respondPage(
                     ConsentPage.error("This Google sign-in has expired. Go back to the app and connect again."),
                     HttpStatusCode.BadRequest,
                 )
+                guard = { with(accounts) { requireProvider(ticket.userId, IdProvider.GOOGLE, ticket.sub, ticket.evictionGen) } }
+                ticket.userId
             } else {
                 val email = form["email"].orEmpty()
                 val proof = accounts.verifyCredentials(Credentials(email, form["password"].orEmpty()))
@@ -164,8 +167,15 @@ fun Route.oauthRoutes(config: ServerConfig, accounts: Accounts, store: OAuthStor
                     guard ?: { lockUser(userId) },
                 )
             } catch (e: ApiException) {
-                // The password stopped being the account's between the check and the code (handed to its Google owner).
-                call.consentPage(request, cookie, form["email"].orEmpty(), "Wrong email or password.")
+                if (googleTicket != null) {
+                    call.respondPage(
+                        ConsentPage.error("This Google sign-in has expired. Go back to the app and connect again."),
+                        HttpStatusCode.BadRequest,
+                    )
+                } else {
+                    // The password stopped being the account's between the check and the code (handed to its Google owner).
+                    call.consentPage(request, cookie, form["email"].orEmpty(), "Wrong email or password.")
+                }
                 return@post
             }
             val params = listOfNotNull("code" to code, request.state?.let { "state" to it }, "iss" to call.publicBaseUrl(config))
@@ -201,15 +211,23 @@ fun Route.oauthRoutes(config: ServerConfig, accounts: Accounts, store: OAuthStor
                 is Checked.Ok -> checked.request
             }
             val csrf = call.csrfToken()
-            val user = try {
+            val (identity, signIn) = try {
+                val id = accounts.verify(IdProvider.GOOGLE, form["credential"].orEmpty())
                 // The browser's language for the welcome email, should this make a new account.
-                accounts.providerUser(accounts.verify(IdProvider.GOOGLE, form["credential"].orEmpty()), call.request.headers["Accept-Language"])
+                id to accounts.providerSignIn(id, call.request.headers["Accept-Language"])
             } catch (e: ApiException) {
                 if (e.status.value >= 500) throw e
                 // 200 like a wrong password: StatusPages would replace a 401's page with the API's JSON.
                 return@post call.consentPage(request, csrf, error = e.message)
             }
-            call.respondPage(ConsentPage.renderSignedIn(request, csrf, user.email, googleConsent.ticket(user.id, csrf, request.clientId)))
+            call.respondPage(
+                ConsentPage.renderSignedIn(
+                    request,
+                    csrf,
+                    signIn.user.email,
+                    googleConsent.ticket(signIn.user.id, identity.sub, signIn.evictionGen, csrf, request.clientId),
+                ),
+            )
         }
     } }
 

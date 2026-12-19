@@ -20,12 +20,15 @@ import io.github.kanylbullen.tung.core.newId
 import io.github.kanylbullen.tung.server.auth.IdIdentity
 import io.github.kanylbullen.tung.server.auth.IdProvider
 import io.github.kanylbullen.tung.server.auth.IdTokens
+import io.github.kanylbullen.tung.server.oauth.GoogleConsent
 import io.github.kanylbullen.tung.server.oauth.OAuthCodes
 import io.github.kanylbullen.tung.server.oauth.OAuthRefreshTokens
 import io.github.kanylbullen.tung.server.routes.LinkCodes
 import io.github.kanylbullen.tung.server.routes.SlidingWindowLimiter
 import io.github.kanylbullen.tung.server.routes.LINK_TOKEN_NAME
 import io.github.kanylbullen.tung.server.routes.TesterSignups
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import org.jetbrains.exposed.sql.Column
 import org.jetbrains.exposed.sql.Op
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
@@ -34,6 +37,7 @@ import org.jetbrains.exposed.sql.ResultRow
 private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+$")
 private const val MIN_PASSWORD = 8
 private const val MAX_PASSWORD = 1024
+private const val MAX_EVICTION_MARKS = 10_000
 
 /** How long an emailed confirmation link works. */
 const val EMAIL_CONFIRM_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000L
@@ -99,6 +103,8 @@ class Accounts(
 
     private val resends = SlidingWindowLimiter(CONFIRM_RESENDS_PER_DAY, 24 * 60 * 60 * 1000L, clock)
     private val resetMails = SlidingWindowLimiter(RESET_MAILS_PER_DAY, 24 * 60 * 60 * 1000L, clock)
+    private val evictionSeq = AtomicLong(0L)
+    private val lastEvictionSeq = ConcurrentHashMap<String, EvictionMark>()
 
     suspend fun register(credentials: Credentials): SessionDto {
         val email = normalizeEmail(credentials.email)
@@ -154,8 +160,24 @@ class Accounts(
      * `POST /auth/google` and `/auth/apple`: verifies the ID token, finds or
      * links or creates the user ([providerUser]) and answers what [login] answers.
      */
-    suspend fun signInWith(provider: IdProvider, idToken: String, language: String? = null): SessionDto =
-        session(providerUser(verify(provider, idToken), language))
+    suspend fun signInWith(provider: IdProvider, idToken: String, language: String? = null): SessionDto {
+        val identity = verify(provider, idToken)
+        repeat(2) { attempt ->
+            try {
+                val (session, created) = db.tx {
+                    val (user, created) = resolveProviderUser(identity)
+                    if (!created) requireProvider(user.id, identity.provider, identity.sub)
+                    val token = insertToken(user.id, Tokens.SESSION_NAME, Tokens.SCOPE_WRITE, System.currentTimeMillis())
+                    SessionDto(token.token, user) to created
+                }
+                if (created) welcome?.account(session.user.email, language)
+                return session
+            } catch (e: ExposedSQLException) {
+                if (e.sqlState != "23505" || attempt == 1) throw e
+            }
+        }
+        error("unreachable")
+    }
 
     /**
      * A new session token for [user]: the one way login and sign-in with
@@ -182,6 +204,27 @@ class Accounts(
         lockUser(proof.user.id)
         val current = Users.selectAll().where { Users.id eq proof.user.id }.singleOrNull()?.get(Users.passwordHash)
         if (current == null || current != proof.hash) throw unauthorized("invalid_credentials", "Wrong email or password.")
+    }
+
+    /**
+     * Inside a transaction about to issue a credential for a provider sign-in:
+     * takes [lockUser], verifies the account still exists with [provider] linked
+     * to [sub], and when [evictionGen] is given refuses if access was evicted
+     * since that generation.
+     */
+    fun Transaction.requireProvider(
+        userId: String,
+        provider: IdProvider,
+        sub: String,
+        evictionGen: Long? = null,
+    ) {
+        lockUser(userId)
+        val row = Users.selectAll().where { Users.id eq userId }.singleOrNull()
+        val linked = row?.get(provider.column)
+        val evictedAfter = evictionGen != null && (lastEvictionSeq[userId]?.seq ?: 0L) > evictionGen
+        if (row == null || linked != sub || evictedAfter) {
+            throw unauthorized("invalid_${provider.code}_token", "Sign in with ${provider.label} again.")
+        }
     }
 
     /** The identity in [provider]'s ID token; 404 `not_configured` when the instance has no client id for it. */
@@ -219,13 +262,17 @@ class Accounts(
      * nothing about who owns the address. The consent page, `POST /auth/google`
      * and `POST /auth/apple` use it.
      */
-    suspend fun providerUser(identity: IdIdentity, language: String? = null): UserDto {
+    suspend fun providerSignIn(identity: IdIdentity, language: String? = null): ProviderSignIn {
         repeat(2) { attempt ->
             try {
-                val (user, created) = db.tx { resolveProviderUser(identity) }
+                val (signIn, created) = db.tx {
+                    val (user, created) = resolveProviderUser(identity)
+                    if (!created) requireProvider(user.id, identity.provider, identity.sub)
+                    ProviderSignIn(user, evictionSeq.get()) to created
+                }
                 // A new account, after its commit: the welcome email, as after registering.
-                if (created) welcome?.account(user.email, language)
-                return user
+                if (created) welcome?.account(signIn.user.email, language)
+                return signIn
             } catch (e: ExposedSQLException) {
                 // Two first sign-ins at once: the loser hits the unique index and finds the winner's row next time.
                 if (e.sqlState != "23505" || attempt == 1) throw e
@@ -233,6 +280,9 @@ class Accounts(
         }
         error("unreachable")
     }
+
+    suspend fun providerUser(identity: IdIdentity, language: String? = null): UserDto =
+        providerSignIn(identity, language).user
 
     /** The user, and whether this call created it. */
     private fun Transaction.resolveProviderUser(identity: IdIdentity): Pair<UserDto, Boolean> {
@@ -242,8 +292,14 @@ class Accounts(
         Users.selectAll().where { column eq identity.sub }.singleOrNull()?.let { row ->
             // The provider verified the address when it was linked: an account confirmed by nothing else is confirmed now.
             if (!proven(row[Users.emailVerifiedAt])) {
-                Users.update({ Users.id eq row[Users.id] }) { it[emailVerifiedAt] = clock() }
-                return user(row[Users.id]) to false
+                val userId = row[Users.id]
+                lockUser(userId)
+                val current = Users.selectAll().where { (Users.id eq userId) and (column eq identity.sub) }.singleOrNull()
+                    ?: throw unauthorized("invalid_${provider.code}_token", "Sign in with $label again.")
+                if (!proven(current[Users.emailVerifiedAt])) {
+                    Users.update({ Users.id eq userId }) { it[emailVerifiedAt] = clock() }
+                }
+                return user(userId) to false
             }
             return row.toUserDto() to false
         }
@@ -266,23 +322,25 @@ class Accounts(
             // under it: a concurrent first sign-in may have linked the account meanwhile.
             val userId = found[Users.id]
             lockUser(userId)
-            val current = Users.selectAll().where { Users.id eq userId }.single()
-            val linked = current[column]
-            if (linked == identity.sub) return user(userId) to false
-            if (linked != null) {
-                throw conflict(
-                    "${provider.code}_account_mismatch",
-                    "This email belongs to an account linked to another $label account. Sign in with that one or with your password.",
-                )
+            val current = Users.selectAll().where { Users.id eq userId }.singleOrNull()
+            if (current != null) {
+                val linked = current[column]
+                if (linked == identity.sub) return user(userId) to false
+                if (linked != null) {
+                    throw conflict(
+                        "${provider.code}_account_mismatch",
+                        "This email belongs to an account linked to another $label account. Sign in with that one or with your password.",
+                    )
+                }
+                val now = clock()
+                Users.update({ (Users.id eq userId) and column.isNull() }) {
+                    it[column] = identity.sub
+                    it[passwordHash] = null
+                    it[emailVerifiedAt] = now
+                }
+                evictUnverifiedHolders(userId, now)
+                return user(userId) to false
             }
-            val now = clock()
-            Users.update({ (Users.id eq userId) and column.isNull() }) {
-                it[column] = identity.sub
-                it[passwordHash] = null
-                it[emailVerifiedAt] = now
-            }
-            evictUnverifiedHolders(userId, now)
-            return user(userId) to false
         }
         if (email.length > 254 || !EMAIL_PATTERN.matches(email)) {
             throw unauthorized("invalid_${provider.code}_token", "The $label account has no usable email address.")
@@ -338,6 +396,11 @@ class Accounts(
             (PushEndpoints.userId eq userId) and PushEndpoints.revokedAt.isNull() and
                 (if (keepDevice == null) Op.TRUE else PushEndpoints.deviceId neq keepDevice)
         }) { it[revokedAt] = now }
+        val seq = evictionSeq.incrementAndGet()
+        lastEvictionSeq[userId] = EvictionMark(seq, now)
+        if (lastEvictionSeq.size > MAX_EVICTION_MARKS) {
+            lastEvictionSeq.entries.removeIf { (_, mark) -> now - mark.at > GoogleConsent.TICKET_TTL_MS }
+        }
     }
 
     /**
@@ -571,16 +634,30 @@ class Accounts(
             throw badRequest("scope must be 'read' or 'write', got '${request.scope}'.", "invalid_scope")
         }
         return db.tx {
-            requireLiveToken(principal)
+            lockUser(principal.userId)
+            requireSession(principal, "Create API tokens from the app or the web, signed in with your password, Google or Apple.")
             insertToken(principal.userId, name, scope, System.currentTimeMillis())
         }
     }
 
-    /** Revokes one of the user's tokens; a token of another user, or one already revoked, is not found. */
-    suspend fun revokeToken(userId: String, tokenId: String) {
+    /** `POST /auth/logout`: revokes only the caller's own token, whatever kind it is. */
+    suspend fun logout(principal: TokenPrincipal) {
         val changed = db.tx {
+            lockUser(principal.userId)
             ApiTokens.update({
-                (ApiTokens.id eq tokenId) and (ApiTokens.userId eq userId) and ApiTokens.revokedAt.isNull()
+                (ApiTokens.id eq principal.tokenId) and (ApiTokens.userId eq principal.userId) and ApiTokens.revokedAt.isNull()
+            }) { it[revokedAt] = System.currentTimeMillis() }
+        }
+        if (changed == 0) throw notFound("Token")
+    }
+
+    /** Revokes one of the user's tokens; only from a sign-in session. A token of another user, or one already revoked, is not found. */
+    suspend fun revokeToken(principal: TokenPrincipal, tokenId: String) {
+        val changed = db.tx {
+            lockUser(principal.userId)
+            requireSession(principal, "Revoke tokens from the app or the web, signed in with your password, Google or Apple.")
+            ApiTokens.update({
+                (ApiTokens.id eq tokenId) and (ApiTokens.userId eq principal.userId) and ApiTokens.revokedAt.isNull()
             }) { it[revokedAt] = System.currentTimeMillis() }
         }
         if (changed == 0) throw notFound("Token")
@@ -618,8 +695,13 @@ class Accounts(
     suspend fun deleteAccountAsAdmin(principal: TokenPrincipal, admins: Admins, userId: String, confirmEmail: String) {
         admins.require(principal)
         db.tx {
+            listOf(principal.userId, userId).distinct().sorted().forEach { lockUser(it) }
             requireSession(principal, "Delete accounts from Server admin, signed in with your password, Google or Apple.")
-            lockUser(userId)
+            val adminRow = Users.selectAll().where { Users.id eq principal.userId }.singleOrNull()
+                ?: throw unauthorized("unauthorized", "This token was revoked. Sign in again.")
+            if (!admins.isAdmin(adminRow[Users.email], adminRow.providerLinked(), adminRow[Users.emailVerifiedAt])) {
+                throw forbidden("not_admin", "Only the server's admins may see this.")
+            }
             val row = Users.selectAll().where { Users.id eq userId }.singleOrNull() ?: throw notFound("Account")
             val email = row[Users.email]
             if (!email.equals(confirmEmail.trim(), ignoreCase = true)) {
@@ -670,8 +752,9 @@ class Accounts(
             throw badRequest("The password must be $MIN_PASSWORD to $MAX_PASSWORD characters.", "weak_password")
         }
         val current = db.tx {
+            lockUser(principal.userId)
             requireSession(principal, "Change the password from the app or the web.")
-            Users.select(Users.passwordHash).where { Users.id eq principal.userId }.single()[Users.passwordHash]
+            Users.select(Users.passwordHash).where { Users.id eq principal.userId }.singleOrNull()?.get(Users.passwordHash)
         } ?: throw conflict("no_password", "This account signs in with Google or Apple. Choose a password with 'Forgot password' instead.")
         val hash = withContext(Dispatchers.Default) {
             if (!Passwords.verify(change.currentPassword, current)) throw forbidden("wrong_password", "That is not the current password.")
@@ -679,8 +762,9 @@ class Accounts(
         }
         db.tx {
             lockUser(principal.userId)
+            requireSession(principal, "Change the password from the app or the web.")
             // Read again under the lock: a reset or another change in between wins, and this one is refused.
-            val stored = Users.select(Users.passwordHash).where { Users.id eq principal.userId }.single()[Users.passwordHash]
+            val stored = Users.select(Users.passwordHash).where { Users.id eq principal.userId }.singleOrNull()?.get(Users.passwordHash)
             if (stored != current) throw forbidden("wrong_password", "That is not the current password.")
             Users.update({ Users.id eq principal.userId }) { it[passwordHash] = hash }
             // A reset link mailed before the change would otherwise still choose another password.
@@ -689,10 +773,20 @@ class Accounts(
         }
     }
 
-    /** 403 `session_required` unless [principal] is a sign-in session: no API, watch or OAuth token. */
-    private fun Transaction.requireSession(principal: TokenPrincipal, message: String) {
-        val tokenName = ApiTokens.selectAll().where { ApiTokens.id eq principal.tokenId }.single()[ApiTokens.name]
-        if (tokenName != Tokens.SESSION_NAME) throw forbidden("session_required", message)
+    /**
+     * 401 `unauthorized` when [principal]'s token is gone, revoked or expired;
+     * 403 `session_required` unless it is a sign-in session (never an API, watch or OAuth token).
+     * Callers hold [lockUser] for [principal.userId].
+     */
+    internal fun Transaction.requireSession(principal: TokenPrincipal, message: String) {
+        val row = ApiTokens.selectAll().where {
+            (ApiTokens.id eq principal.tokenId) and (ApiTokens.userId eq principal.userId)
+        }.singleOrNull()
+        val now = System.currentTimeMillis()
+        if (row == null || row[ApiTokens.revokedAt] != null || !row.works(now)) {
+            throw unauthorized("unauthorized", "This token was revoked. Sign in again.")
+        }
+        if (row[ApiTokens.name] != Tokens.SESSION_NAME) throw forbidden("session_required", message)
     }
 
     suspend fun exportTokens(userId: String): List<ExportTokenDto> = db.tx {
@@ -724,6 +818,11 @@ class Accounts(
 
     private fun emailTaken() = conflict("email_taken", "An account with that email already exists. Log in instead.")
 }
+
+private data class EvictionMark(val seq: Long, val at: Long)
+
+/** A resolved provider sign-in and the eviction sequence observed in the same transaction. */
+data class ProviderSignIn(val user: UserDto, val evictionGen: Long)
 
 /**
  * A password that was checked, and the hash it was checked against: what

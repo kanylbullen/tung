@@ -466,4 +466,53 @@ class GoogleSignInTest {
         assertTrue(granted["google_linked"]!!.jsonPrimitive.boolean)
         assertEquals(HttpStatusCode.Unauthorized, oauth.http.get("/api/v1/me") { bearerAuth(passwordUser) }.status)
     }
+
+    @Test
+    fun googleTicketIsRejectedAfterSignOutOthers() = googleTest {
+        val oauth = OAuthDriver(this)
+        val clientId = oauth.registerClient()
+        val pkce = Pkce()
+        val email = uniqueEmail()
+        val idToken = google.token(sub = "sub-${UUID.randomUUID()}", email = email)
+        val session = signIn(idToken).json()["token"]!!.str
+
+        val html = oauth.http.get(oauth.authorizeUrl(clientId, pkce)).bodyAsText()
+        val state = Regex("""data-state="([^"]+)"""").find(html)!!.groupValues[1].replace("&amp;", "&")
+        val signedIn = oauth.http.post("/oauth/google") {
+            header(HttpHeaders.Cookie, "g_csrf_token=gcsrf-2")
+            setBody(
+                FormDataContent(
+                    Parameters.build {
+                        append("credential", idToken)
+                        append("g_csrf_token", "gcsrf-2")
+                        append("select_by", "btn")
+                        append("state", state)
+                    },
+                ),
+            )
+        }
+        assertEquals(HttpStatusCode.OK, signedIn.status, signedIn.bodyAsText())
+        val consent = signedIn.bodyAsText()
+        val cookie = signedIn.headers.getAll(HttpHeaders.SetCookie).orEmpty().single { it.startsWith("tung_oauth_csrf=") }.substringBefore(';')
+        fun hidden(name: String) = Regex("""name="$name" value="([^"]*)"""").find(consent)?.groupValues?.get(1)?.replace("&amp;", "&")
+
+        val logoutOthers = oauth.http.post("/api/v1/auth/logout/others") { bearerAuth(session) }
+        assertEquals(HttpStatusCode.OK, logoutOthers.status, logoutOthers.bodyAsText())
+
+        val allowed = oauth.http.post("/oauth/authorize") {
+            header(HttpHeaders.Cookie, cookie)
+            setBody(
+                FormDataContent(
+                    Parameters.build {
+                        listOf("response_type", "client_id", "redirect_uri", "state", "scope", "code_challenge", "code_challenge_method", "resource", "csrf", "google_ticket")
+                            .forEach { key -> hidden(key)?.let { append(key, it) } }
+                        append("action", "allow")
+                    },
+                ),
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, allowed.status)
+        assertTrue("expired" in allowed.bodyAsText())
+        assertEquals(null, allowed.headers[HttpHeaders.Location])
+    }
 }
