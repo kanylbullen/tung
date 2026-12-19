@@ -6,6 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.kanylbullen.tung.auth.AppleSignInResult
 import io.github.kanylbullen.tung.auth.GoogleSignInResult
+import io.github.kanylbullen.tung.core.sync.googleNonceClaim
+import io.github.kanylbullen.tung.core.sync.googleNonceOrigin
+import io.github.kanylbullen.tung.sync.GoogleNonceResult
 import io.github.kanylbullen.tung.core.sync.ServerUrlCheck
 import io.github.kanylbullen.tung.core.sync.checkServerUrl
 import io.github.kanylbullen.tung.sync.AccountState
@@ -213,12 +216,13 @@ class AccountViewModel(private val account: SyncAccount, private val defaultServ
     }
 
     /**
-     * "Sign in with Google": [obtain] asks Google (Credential Manager, over the
-     * screen's activity) for an ID token for the server's client id, which
-     * goes to the server like a password would. Closing Google's sheet is not
-     * an error.
+     * "Sign in with Google": the server first issues a nonce (issue #155), then
+     * [obtain] asks Google (Credential Manager, over the screen's activity)
+     * for an ID token for the server's client id carrying the claim for that
+     * nonce and this server's address, which goes to the server like a
+     * password would. Closing Google's sheet is not an error.
      */
-    fun signInWithGoogle(obtain: suspend (clientId: String) -> GoogleSignInResult) {
+    fun signInWithGoogle(obtain: suspend (clientId: String, nonceClaim: String) -> GoogleSignInResult) {
         val current = form.value
         if (current.busy) return
         val clientId = current.googleClientId ?: return
@@ -226,8 +230,12 @@ class AccountViewModel(private val account: SyncAccount, private val defaultServ
         form.update { it.copy(busy = true, error = null) }
         deleted.value = false
         viewModelScope.launch {
-            val error = when (val got = obtain(clientId)) {
-                is GoogleSignInResult.Token -> when (val result = account.signInWithGoogle(url, got.idToken)) {
+            val nonce = account.googleNonce(url)
+            val origin = googleNonceOrigin(url)
+            val error = if (nonce is GoogleNonceResult.Failed) message(nonce.failure)
+            else if (nonce !is GoogleNonceResult.Success || origin == null) Res.string.sync_error_google_failed
+            else when (val got = obtain(clientId, googleNonceClaim(origin, nonce.nonce))) {
+                is GoogleSignInResult.Token -> when (val result = account.signInWithGoogle(url, got.idToken, nonce.nonce)) {
                     is AuthResult.Success -> null
                     is AuthResult.Failed -> message(result.failure)
                 }

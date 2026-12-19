@@ -19,6 +19,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.KeyFactory
+import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.Signature
 import java.security.spec.RSAPublicKeySpec
@@ -56,6 +57,9 @@ data class IdIdentity(val provider: IdProvider, val sub: String, val email: Stri
  * set fetches it once more, because keys rotate, but at most once a
  * minute, so tokens with made-up kids cannot make the server hammer the provider.
  *
+ * [verify] with an `expectedNonce` (Google, issue #155) also requires the
+ * token's `nonce` claim to be exactly it.
+ *
  * Every rejection is a 401 `invalid_<code>_token`; a key set that cannot be
  * fetched is a 503 `<code>_unavailable`, since that is not the token's fault.
  */
@@ -76,7 +80,7 @@ class IdTokens(
     private var cached: KeySet? = null
     private var lastForcedFetch: Long? = null
 
-    suspend fun verify(idToken: String): IdIdentity {
+    suspend fun verify(idToken: String, expectedNonce: String? = null): IdIdentity {
         val label = provider.label
         val parts = idToken.trim().split('.')
         if (parts.size != 3 || parts.any { it.isEmpty() }) throw invalid("The $label token is not a JWT.")
@@ -98,6 +102,7 @@ class IdTokens(
         val iat = claims.long("iat") ?: throw invalid("The $label token has no issue time.")
         if (iat * 1000 - LEEWAY_MS > now) throw invalid("The $label token was issued in the future.")
         val sub = claims.string("sub")?.takeIf { it.isNotBlank() } ?: throw invalid("The $label token names no account.")
+        // Compared once the signature holds, below, so an unsigned claim decides nothing.
 
         val signature = runCatching { Base64.getUrlDecoder().decode(parts[2]) }.getOrNull()
             ?: throw invalid("The $label token's signature cannot be read.")
@@ -110,6 +115,12 @@ class IdTokens(
             }
         }.getOrDefault(false)
         if (!valid) throw invalid("The $label token's signature is not valid.")
+        if (expectedNonce != null) {
+            val nonce = claims.string("nonce") ?: throw invalid("The $label token carries no nonce. Update the app and sign in again.")
+            if (!MessageDigest.isEqual(nonce.toByteArray(), expectedNonce.toByteArray())) {
+                throw invalid("The $label token was not made for a sign-in on this server.")
+            }
+        }
 
         val verified = when (val v = claims["email_verified"]) {
             is JsonPrimitive -> v.booleanOrNull ?: (v.contentOrNull == "true")

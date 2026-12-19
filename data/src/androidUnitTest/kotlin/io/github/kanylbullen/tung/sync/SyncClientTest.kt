@@ -423,16 +423,24 @@ class SyncClientTest {
     fun loginWithGoogleTradesTheIdTokenForASession() {
         val phone = Device()
         fake.googleClientId = "1234-web.apps.googleusercontent.com"
-        val ok = runBlocking { phone.client.loginWithGoogle(fake.baseUrl, fake.googleIdToken) }
+        fun nonce() = (runBlocking { phone.client.googleNonce(fake.baseUrl) } as GoogleNonceResult.Success).nonce
+        val first = nonce()
+        val ok = runBlocking { phone.client.loginWithGoogle(fake.baseUrl, fake.googleIdToken, first) }
         assertEquals(AuthResult.Success(fake.token, "lifter@gmail.com", googleLinked = true, userId = "g", hasPassword = false), ok)
         assertEquals(listOf(fake.googleIdToken), fake.googleTokens)
+        assertEquals(listOf(first), fake.googleNonces)
 
-        val rejected = runBlocking { phone.client.loginWithGoogle(fake.baseUrl, "forged") }
+        val rejected = runBlocking { phone.client.loginWithGoogle(fake.baseUrl, "forged", nonce()) }
         assertEquals(AuthResult.Failed(AuthFailure.GOOGLE_REJECTED, 401), rejected)
 
+        // A nonce is used once (the server's `invalid_google_nonce` is a rejection too).
+        val reused = runBlocking { phone.client.loginWithGoogle(fake.baseUrl, fake.googleIdToken, first) }
+        assertEquals(AuthResult.Failed(AuthFailure.GOOGLE_REJECTED, 401), reused)
+
         fake.googleClientId = null
-        val notOffered = runBlocking { phone.client.loginWithGoogle(fake.baseUrl, fake.googleIdToken) }
+        val notOffered = runBlocking { phone.client.loginWithGoogle(fake.baseUrl, fake.googleIdToken, "n") }
         assertEquals(AuthResult.Failed(AuthFailure.GOOGLE_NOT_OFFERED, 404), notOffered)
+        assertEquals(GoogleNonceResult.Failed(AuthFailure.GOOGLE_NOT_OFFERED), runBlocking { phone.client.googleNonce(fake.baseUrl) })
     }
 
     @Test

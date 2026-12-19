@@ -28,6 +28,7 @@ import io.ktor.server.application.install
 import io.ktor.server.auth.AuthenticationChecked
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
+import io.github.kanylbullen.tung.server.oauth.publicBaseUrl
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.plugins.swagger.swaggerUI
@@ -145,7 +146,12 @@ fun Route.apiRoutes(
             }
             post("/auth/google") {
                 val body = call.receive<IdTokenSignIn>()
-                call.respond(accounts.signInWith(IdProvider.GOOGLE, body.idToken, body.language))
+                call.respond(accounts.signInWithGoogle(body.idToken, body.nonce, config.publicUrl.orEmpty(), body.language))
+            }
+            post("/auth/google/nonce") {
+                if (accounts.google == null) throw ApiException(HttpStatusCode.NotFound, "not_configured", "Sign in with Google is not set up on this server.")
+                val (nonce, expiresAt) = accounts.googleNonces.issue()
+                call.respond(GoogleNonceDto(nonce, expiresAt))
             }
             post("/auth/apple") {
                 val body = call.receive<IdTokenSignIn>()

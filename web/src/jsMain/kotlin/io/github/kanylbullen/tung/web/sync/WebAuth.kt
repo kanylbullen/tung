@@ -10,6 +10,7 @@ const val LOGIN_PATH = "/api/v1/auth/login"
 const val REGISTER_PATH = "/api/v1/auth/register"
 const val LOGOUT_PATH = "/api/v1/auth/logout"
 const val GOOGLE_PATH = "/api/v1/auth/google"
+const val GOOGLE_NONCE_PATH = "/api/v1/auth/google/nonce"
 const val APPLE_PATH = "/api/v1/auth/apple"
 const val METHODS_PATH = "/api/v1/auth/methods"
 const val ACCOUNT_PATH = "/api/v1/me"
@@ -203,14 +204,36 @@ class WebAuth(
     suspend fun googleClientId(baseUrl: String): String? = methods(baseUrl).google
 
     /**
-     * `POST /api/v1/auth/google {id_token, language}`: Google's ID token for a
+     * `POST /api/v1/auth/google/nonce` (issue #155): the single-use nonce a
+     * Google sign-in at [baseUrl] is bound to, or null when the server gave
+     * none. The button asks Google for `googleNonceClaim(origin, nonce)`.
+     */
+    suspend fun googleNonce(baseUrl: String): String? {
+        val reply = try {
+            post(baseUrl + GOOGLE_NONCE_PATH, "", emptyMap())
+        } catch (e: HttpUnreachable) {
+            return null
+        }
+        if (!reply.isSuccess) return null
+        return try {
+            json.decodeFromString(NonceReply.serializer(), reply.body).nonce.takeIf { it.isNotBlank() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * `POST /api/v1/auth/google {id_token, nonce, language}`: Google's ID token
+     * (made with the claim for [nonce], see [googleNonce]) for a
      * session, as the phone does; [language] (`en`, `sv`) is for the welcome
      * email, should the sign-in make a new account.
      */
-    suspend fun signInWithGoogle(baseUrl: String, idToken: String, language: String? = null): AuthResult =
-        idTokenSignIn(baseUrl + GOOGLE_PATH, idToken, language) { code ->
+    suspend fun signInWithGoogle(baseUrl: String, idToken: String, nonce: String, language: String? = null): AuthResult =
+        idTokenSignIn(baseUrl + GOOGLE_PATH, idToken, language, nonce) { code ->
             when (code) {
-                "invalid_google_token" -> AuthFailure.GOOGLE_REJECTED
+                "invalid_google_token", "invalid_google_nonce" -> AuthFailure.GOOGLE_REJECTED
                 "email_not_verified" -> AuthFailure.GOOGLE_EMAIL_UNVERIFIED
                 "google_account_mismatch" -> AuthFailure.GOOGLE_ACCOUNT_MISMATCH
                 "not_configured" -> AuthFailure.GOOGLE_NOT_OFFERED
@@ -230,9 +253,9 @@ class WebAuth(
             }
         }
 
-    private suspend fun idTokenSignIn(url: String, idToken: String, language: String?, failure: (String?) -> AuthFailure?): AuthResult {
+    private suspend fun idTokenSignIn(url: String, idToken: String, language: String?, nonce: String? = null, failure: (String?) -> AuthFailure?): AuthResult {
         val reply = try {
-            post(url, json.encodeToString(IdToken.serializer(), IdToken(idToken, language)), emptyMap())
+            post(url, json.encodeToString(IdToken.serializer(), IdToken(idToken, language, nonce)), emptyMap())
         } catch (e: HttpUnreachable) {
             return AuthResult.Failed(AuthFailure.NETWORK)
         }
@@ -442,7 +465,10 @@ class WebAuth(
     private data class Forgot(val email: String, val language: String? = null)
 
     @Serializable
-    private data class IdToken(@SerialName("id_token") val idToken: String, val language: String? = null)
+    private data class IdToken(@SerialName("id_token") val idToken: String, val language: String? = null, val nonce: String? = null)
+
+    @Serializable
+    private data class NonceReply(val nonce: String = "")
 
     @Serializable
     private data class Methods(val google: ProviderMethod? = null, val apple: ProviderMethod? = null)

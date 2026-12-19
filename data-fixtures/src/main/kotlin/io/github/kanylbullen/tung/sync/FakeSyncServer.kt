@@ -72,6 +72,12 @@ class FakeSyncServer : Dispatcher() {
     /** Every id token `/auth/google` was sent. */
     val googleTokens = CopyOnWriteArrayList<String>()
 
+    /** The nonces `/auth/google/nonce` issued and `/auth/google` has not used yet (issue #155). */
+    private val googleNoncesIssued = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Every nonce `/auth/google` was sent, in order. */
+    val googleNonces = CopyOnWriteArrayList<String>()
+
     /** What `/me` says about Google: linked after a Google sign-in, or when a test sets it. */
     @Volatile var googleLinked = false
 
@@ -220,13 +226,28 @@ class FakeSyncServer : Dispatcher() {
             val apple = appleClientId?.let { """{"client_id":"$it"}""" } ?: "null"
             json(200, """{"password":true,"google":$google,"apple":$apple}""")
         }
+        "/api/v1/auth/google/nonce" -> {
+            authPaths += request.path
+            if (googleClientId == null) {
+                json(404, """{"error":{"code":"not_configured","message":"Sign in with Google is not set up on this server."}}""")
+            } else {
+                val nonce = "nonce-${googleNoncesIssued.size + googleNonces.size + 1}"
+                googleNoncesIssued += nonce
+                json(200, """{"nonce":"$nonce","expires_at":${System.currentTimeMillis() + 600_000}}""")
+            }
+        }
         "/api/v1/auth/google" -> {
             authPaths += request.path
-            val sent = Regex("\"id_token\"\\s*:\\s*\"([^\"]*)\"").find(request.body.readUtf8())?.groupValues?.get(1)
+            val body = request.body.readUtf8()
+            val sent = Regex("\"id_token\"\\s*:\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1)
+            val nonce = Regex("\"nonce\"\\s*:\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1)
             sent?.let { googleTokens += it }
+            nonce?.let { googleNonces += it }
             when {
                 googleClientId == null -> json(404, """{"error":{"code":"not_configured","message":"Sign in with Google is not set up on this server."}}""")
                 sent == null -> json(400, """{"error":{"code":"invalid_request","message":"id_token is missing."}}""")
+                nonce == null || !googleNoncesIssued.remove(nonce) ->
+                    json(401, """{"error":{"code":"invalid_google_nonce","message":"This Google sign-in has expired or was not started on this server."}}""")
                 sent != googleIdToken -> json(401, """{"error":{"code":"invalid_google_token","message":"The Google token's signature is not valid."}}""")
                 else -> {
                     googleLinked = true

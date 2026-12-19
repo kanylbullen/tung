@@ -127,10 +127,10 @@ class AndroidPlatform(private val app: TungApp) : AppPlatform {
 
     /** Google's account sheet from Credential Manager over this activity. */
     @Composable
-    override fun rememberGoogleIdToken(): suspend (clientId: String) -> GoogleSignInResult {
+    override fun rememberGoogleIdToken(): suspend (clientId: String, nonceClaim: String) -> GoogleSignInResult {
         val context: Context = LocalContext.current
         val google = remember { app.createGoogleSignIn() }
-        return remember(context, google) { { clientId -> google.idToken(context, clientId) } }
+        return remember(context, google) { { clientId, nonceClaim -> google.idToken(context, clientId, nonceClaim) } }
     }
 
     @Composable

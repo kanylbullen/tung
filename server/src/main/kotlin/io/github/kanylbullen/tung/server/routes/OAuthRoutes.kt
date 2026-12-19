@@ -15,6 +15,8 @@ import io.github.kanylbullen.tung.server.oauth.AUTH_NONE
 import io.github.kanylbullen.tung.server.oauth.AUTH_SECRET_BASIC
 import io.github.kanylbullen.tung.server.oauth.AUTH_SECRET_POST
 import io.github.kanylbullen.tung.server.oauth.ConsentPage
+import io.github.kanylbullen.tung.core.sync.googleNonceClaim
+import io.github.kanylbullen.tung.core.sync.googleNonceOrigin
 import io.github.kanylbullen.tung.server.oauth.GoogleConsent
 import io.github.kanylbullen.tung.server.oauth.OAuthClient
 import io.github.kanylbullen.tung.server.oauth.OAuthException
@@ -93,7 +95,17 @@ fun Route.oauthRoutes(config: ServerConfig, accounts: Accounts, store: OAuthStor
 
     /** The "Continue with Google" button for this request, or null when the instance has no Google client id. */
     fun ApplicationCall.googleButton(request: ConsentPage.Request): ConsentPage.GoogleButton? = accounts.google?.let {
-        ConsentPage.GoogleButton(it.clientIds.first(), "${publicBaseUrl(config)}/oauth/google", googleConsent.state(request))
+        // A nonce per page (issue #155): Google signs its claim into the token, and the signed state carries the nonce back.
+        val (nonce, _) = accounts.googleNonces.issue()
+        val base = publicBaseUrl(config)
+        // The claim is for the configured public address, never the request's host (issue #155).
+        val bound = config.publicUrl ?: return@let null
+        ConsentPage.GoogleButton(
+            it.clientIds.first(),
+            "$base/oauth/google",
+            googleConsent.state(request, nonce),
+            googleNonceClaim(googleNonceOrigin(bound) ?: bound, nonce),
+        )
     }
 
     suspend fun ApplicationCall.consentPage(request: ConsentPage.Request, csrf: String, email: String = "", error: String? = null) {
@@ -203,7 +215,10 @@ fun Route.oauthRoutes(config: ServerConfig, accounts: Accounts, store: OAuthStor
             val csrf = call.csrfToken()
             val user = try {
                 // The browser's language for the welcome email, should this make a new account.
-                accounts.providerUser(accounts.verify(IdProvider.GOOGLE, form["credential"].orEmpty()), call.request.headers["Accept-Language"])
+                accounts.providerUser(
+                    accounts.verifyGoogle(form["credential"].orEmpty(), params[GoogleConsent.NONCE_PARAM], config.publicUrl.orEmpty()),
+                    call.request.headers["Accept-Language"],
+                )
             } catch (e: ApiException) {
                 if (e.status.value >= 500) throw e
                 // 200 like a wrong password: StatusPages would replace a 401's page with the API's JSON.

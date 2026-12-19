@@ -75,6 +75,12 @@ sealed interface AuthMethodsResult {
     data class Failed(val failure: AuthFailure) : AuthMethodsResult
 }
 
+/** `POST /api/v1/auth/google/nonce`: the single-use [nonce] a Google sign-in is bound to (issue #155). */
+sealed interface GoogleNonceResult {
+    data class Success(val nonce: String) : GoogleNonceResult
+    data class Failed(val failure: AuthFailure) : GoogleNonceResult
+}
+
 /** What "Forgot password?" gave. [NOT_OFFERED]: the server sends no email (404), or predates the route. */
 enum class ForgotOutcome { SENT, NOT_OFFERED, RATE_LIMITED, INVALID_EMAIL, NETWORK, FAILED }
 
@@ -487,12 +493,38 @@ class SyncClient(
     }
 
     /**
-     * `POST /api/v1/auth/google {id_token}` at [baseUrl]: a Google ID token
-     * for the server's client id, traded for a session token as `/login`
-     * answers. Stores nothing; [SyncAccount] does.
+     * `POST /api/v1/auth/google/nonce` at [baseUrl] (issue #155): the nonce the
+     * Google token must be bound to, through `core.sync.googleNonceClaim`. A
+     * server without the route (404) is never signed in to without one: a
+     * server that merely claimed to be older would get an unbound token.
      */
-    suspend fun loginWithGoogle(baseUrl: String, idToken: String): AuthResult =
-        idTokenLogin(baseUrl + GOOGLE_PATH, idToken, rejected = AuthFailure.GOOGLE_REJECTED) { code ->
+    suspend fun googleNonce(baseUrl: String): GoogleNonceResult = withContext(ioDispatcher) {
+        try {
+            val response = http.post(baseUrl + GOOGLE_NONCE_PATH)
+            when {
+                response.status.isSuccess() -> response.body<NonceBody>().nonce.takeIf { it.isNotBlank() }
+                    ?.let { GoogleNonceResult.Success(it) } ?: GoogleNonceResult.Failed(AuthFailure.SERVER)
+                response.status.value == 404 -> GoogleNonceResult.Failed(AuthFailure.GOOGLE_NOT_OFFERED)
+                response.status.value == 429 -> GoogleNonceResult.Failed(AuthFailure.RATE_LIMITED)
+                else -> GoogleNonceResult.Failed(AuthFailure.SERVER)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            GoogleNonceResult.Failed(AuthFailure.NETWORK)
+        } catch (e: Exception) {
+            GoogleNonceResult.Failed(AuthFailure.SERVER)
+        }
+    }
+
+    /**
+     * `POST /api/v1/auth/google {id_token, nonce}` at [baseUrl]: a Google ID
+     * token for the server's client id, made with the claim for [nonce] (from
+     * [googleNonce]), traded for a session token as `/login` answers. Stores
+     * nothing; [SyncAccount] does.
+     */
+    suspend fun loginWithGoogle(baseUrl: String, idToken: String, nonce: String): AuthResult =
+        idTokenLogin(baseUrl + GOOGLE_PATH, idToken, rejected = AuthFailure.GOOGLE_REJECTED, nonce = nonce) { code ->
             when (code) {
                 "email_not_verified" -> AuthFailure.GOOGLE_EMAIL_UNVERIFIED
                 "google_account_mismatch" -> AuthFailure.GOOGLE_ACCOUNT_MISMATCH
@@ -526,13 +558,14 @@ class SyncClient(
         url: String,
         idToken: String,
         rejected: AuthFailure,
+        nonce: String? = null,
         failure: (code: String?) -> AuthFailure?,
     ): AuthResult =
         withContext(ioDispatcher) {
             try {
                 val response = http.post(url) {
                     contentType(ContentType.Application.Json)
-                    setBody(IdTokenBody(idToken, language()))
+                    setBody(IdTokenBody(idToken, nonce, language()))
                 }
                 if (response.status.isSuccess()) {
                     val session = response.body<Session>()
@@ -906,7 +939,10 @@ class SyncClient(
     )
 
     @Serializable
-    private data class IdTokenBody(@SerialName("id_token") val idToken: String, val language: String? = null)
+    private data class IdTokenBody(@SerialName("id_token") val idToken: String, val nonce: String? = null, val language: String? = null)
+
+    @Serializable
+    private data class NonceBody(val nonce: String = "")
 
     @Serializable
     private data class ResendBody(val language: String? = null)
@@ -945,6 +981,7 @@ class SyncClient(
         const val LOGOUT_OTHERS_PATH = "/api/v1/auth/logout/others"
         const val CHANGE_PASSWORD_PATH = "/api/v1/auth/password"
         const val GOOGLE_PATH = "/api/v1/auth/google"
+        const val GOOGLE_NONCE_PATH = "/api/v1/auth/google/nonce"
         const val APPLE_PATH = "/api/v1/auth/apple"
         const val METHODS_PATH = "/api/v1/auth/methods"
         const val ME_PATH = "/api/v1/me"

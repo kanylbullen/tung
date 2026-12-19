@@ -117,13 +117,21 @@ class SyncAccount(
     suspend fun authMethods(serverUrl: String): AuthMethodsResult = client.authMethods(serverUrl)
 
     /**
+     * The nonce a Google sign-in at [serverUrl] is bound to (issue #155): give
+     * Google `core.sync.googleNonceClaim(googleNonceOrigin(serverUrl), nonce)`,
+     * then pass the nonce itself to [signInWithGoogle].
+     */
+    suspend fun googleNonce(serverUrl: String): GoogleNonceResult = client.googleNonce(serverUrl)
+
+    /**
      * Signs in with a Google ID token (from Credential Manager, for the
-     * client id [authMethods] named) at [serverUrl], an address
+     * client id [authMethods] named, made with the claim for [nonce] from
+     * [googleNonce]) at [serverUrl], an address
      * `core.sync.checkServerUrl` accepted. From there on it is the same as
      * [signIn]: token stored, cursor 0, everything dirty, work scheduled.
      */
-    suspend fun signInWithGoogle(serverUrl: String, idToken: String): AuthResult {
-        val result = client.loginWithGoogle(serverUrl, idToken)
+    suspend fun signInWithGoogle(serverUrl: String, idToken: String, nonce: String): AuthResult {
+        val result = client.loginWithGoogle(serverUrl, idToken, nonce)
         if (result is AuthResult.Success) storeSession(serverUrl, result)
         return result
     }

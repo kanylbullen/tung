@@ -167,7 +167,7 @@ class EmailVerificationTest {
         // Unconfirmed: Google's owner gets the account, as before.
         val unconfirmed = uniqueEmail()
         client.register(unconfirmed, "the squatter's password")
-        val taken = client.post("/api/v1/auth/google") { jsonBody("""{"id_token": "${google.token(email = unconfirmed)}"}""") }
+        val taken = client.googleSignIn(origin = "https://tung.example.org") { google.token(email = unconfirmed, claim = it) }
         assertEquals(HttpStatusCode.OK, taken.status)
         assertTrue(taken.json()["user"]!!.jsonObject["email_verified"]!!.jsonPrimitive.boolean)
         assertFalse(taken.json()["user"]!!.jsonObject["has_password"]!!.jsonPrimitive.boolean)
@@ -176,7 +176,7 @@ class EmailVerificationTest {
         val confirmed = uniqueEmail()
         client.register(confirmed, "correct horse battery")
         confirm(linkTo(confirmed))
-        val linked = client.post("/api/v1/auth/google") { jsonBody("""{"id_token": "${google.token(email = confirmed)}"}""") }
+        val linked = client.googleSignIn(origin = "https://tung.example.org") { google.token(email = confirmed, claim = it) }
         assertEquals(HttpStatusCode.OK, linked.status)
         assertFalse(linked.json()["user"]!!.jsonObject["has_password"]!!.jsonPrimitive.boolean)
         val login = client.post("/api/v1/auth/login") { jsonBody("""{"email": "$confirmed", "password": "correct horse battery"}""") }

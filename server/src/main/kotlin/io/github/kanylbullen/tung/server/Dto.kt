@@ -65,9 +65,18 @@ data class SignedOutOthers(val revokedTokens: Int)
 @Serializable
 data class IdTokenSignIn(
     val idToken: String,
+    /**
+     * Google only (issue #155): the nonce `POST /auth/google/nonce` issued,
+     * whose claim ([io.github.kanylbullen.tung.core.sync.googleNonceClaim]) the ID token carries.
+     */
+    val nonce: String? = null,
     /** The app's language for the welcome email, should this sign-in make a new account. */
     val language: String? = null,
 )
+
+/** `POST /api/v1/auth/google/nonce`: a single-use nonce, valid until [expiresAt] (epoch millis). */
+@Serializable
+data class GoogleNonceDto(val nonce: String, val expiresAt: Long)
 
 /** `GET /api/v1/auth/methods`: how this instance lets users sign in. */
 @Serializable

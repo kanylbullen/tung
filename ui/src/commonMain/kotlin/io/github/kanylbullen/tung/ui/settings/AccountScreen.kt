@@ -54,7 +54,7 @@ import io.github.kanylbullen.tung.ui.theme.TungCorner
 fun AccountScreen(
     vm: AccountViewModel,
     onBack: () -> Unit,
-    googleIdToken: (suspend (clientId: String) -> GoogleSignInResult)?,
+    googleIdToken: (suspend (clientId: String, nonceClaim: String) -> GoogleSignInResult)?,
     appleIdToken: (suspend () -> AppleSignInResult)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()

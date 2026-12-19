@@ -11,8 +11,12 @@ class FakeGoogleSignIn : GoogleSignIn {
 
     val requestedClientIds = CopyOnWriteArrayList<String>()
 
-    override suspend fun idToken(context: Context, serverClientId: String): GoogleSignInResult {
+    /** The nonce claims it was asked to have the token carry. */
+    val requestedNonceClaims = CopyOnWriteArrayList<String>()
+
+    override suspend fun idToken(context: Context, serverClientId: String, nonceClaim: String): GoogleSignInResult {
         requestedClientIds += serverClientId
+        requestedNonceClaims += nonceClaim
         return result
     }
 }

@@ -239,6 +239,29 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
+  /api/v1/auth/google/nonce:
+    post:
+      tags: [auth]
+      summary: A nonce for Sign in with Google
+      description: |
+        A random, single-use nonce valid for ten minutes, to bind a Google ID
+        token to one sign-in on this server (see `/auth/google`). Rate-limited
+        like login. 404 `not_configured` without a Google client id.
+      operationId: googleNonce
+      security: []
+      responses:
+        "200":
+          description: The nonce.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoogleNonce" }
+        "404":
+          description: "`not_configured`: this instance has no Google client id."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /api/v1/auth/google:
     post:
       tags: [auth]
@@ -258,6 +281,20 @@ paths:
         unverified email that is linked to nothing is refused. Rate-limited
         per client address like login. Without `TUNG_GOOGLE_CLIENT_ID` the
         route answers 404 `not_configured`.
+
+        **The token is bound to this server's address** (issue #155). The
+        client first gets a single-use `nonce` from `POST
+        /api/v1/auth/google/nonce`, gives Google the base64url (no padding)
+        SHA-256 of `"tung-google-nonce\n" + origin + "\n" + nonce`, where
+        `origin` is this server's `scheme://host[:port]` as the client
+        reached it (lower case, no default port, no path), and sends the
+        server's `nonce` here as `nonce`. The token's `nonce` claim must be
+        that value for this server's own public address (`TUNG_PUBLIC_URL`,
+        never the request's host; without it Google sign-in is off), and the nonce must be issued by this
+        process, unexpired (10 minutes) and unused; a token fetched for another
+        server's address never signs in here. Refused as 401
+        `invalid_google_nonce` (unknown, expired, used) or
+        `invalid_google_token` (the claim does not match).
       operationId: signInWithGoogle
       security: []
       requestBody:
@@ -2010,9 +2047,19 @@ components:
       required: [id_token]
       properties:
         id_token: { type: string, description: "A Google or Apple ID token (JWT) issued to one of the instance's client ids." }
+        nonce:
+          type: string
+          description: Google only, required there (issue #155): the nonce from `/auth/google/nonce`, whose claim the ID token carries.
         language:
           type: string
           description: The app's language (`en`, `sv`) for the welcome email, should this sign-in create an account.
+
+    GoogleNonce:
+      type: object
+      required: [nonce, expires_at]
+      properties:
+        nonce: { type: string }
+        expires_at: { type: integer, format: int64, description: Epoch milliseconds. }
 
     AuthMethods:
       type: object

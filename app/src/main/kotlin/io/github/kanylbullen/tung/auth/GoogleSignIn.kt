@@ -13,8 +13,6 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import kotlinx.coroutines.CancellationException
-import java.security.SecureRandom
-import java.util.Base64
 
 /**
  * Asks Google for an ID token for tung-server's client id, which the app
@@ -23,26 +21,27 @@ import java.util.Base64
  * in a fake.
  */
 interface GoogleSignIn {
-    /** [context] must be an activity: Credential Manager shows its account sheet over it. */
-    suspend fun idToken(context: Context, serverClientId: String): GoogleSignInResult
+    /**
+     * [context] must be an activity: Credential Manager shows its account sheet over it.
+     * [nonceClaim] is what the token's `nonce` claim must be: the server's nonce bound to
+     * its address (`core.sync.googleNonceClaim`, issue #155), made by the caller.
+     */
+    suspend fun idToken(context: Context, serverClientId: String, nonceClaim: String): GoogleSignInResult
 }
 
 /**
  * [GoogleSignIn] over Android Credential Manager: a [GetGoogleIdOption] for
  * [serverClientId] (the web client id the server verifies the token's
  * audience against), every account on the phone offered, nothing
- * auto-selected, and a fresh nonce per request.
+ * auto-selected, and the server-bound nonce claim (issue #155).
  */
 class AndroidGoogleSignIn : GoogleSignIn {
-    private val random = SecureRandom()
-
-    override suspend fun idToken(context: Context, serverClientId: String): GoogleSignInResult {
-        val nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
+    override suspend fun idToken(context: Context, serverClientId: String, nonceClaim: String): GoogleSignInResult {
         val option = GetGoogleIdOption.Builder()
             .setServerClientId(serverClientId)
             .setFilterByAuthorizedAccounts(false)
             .setAutoSelectEnabled(false)
-            .setNonce(nonce)
+            .setNonce(nonceClaim)
             .build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         return try {

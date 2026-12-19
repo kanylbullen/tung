@@ -31,17 +31,19 @@ fun loadGoogleIdentity(ready: () -> Unit, failed: () -> Unit) {
 /**
  * Renders Google's "Sign in with Google" button into [container] for [clientId]:
  * a popup, never a redirect, so the app's page and its state stay. [onCredential]
- * gets the ID token for `POST /api/v1/auth/google`. [locale] is the button's
+ * gets the ID token for `POST /api/v1/auth/google`, made for [nonceClaim]. [locale] is the button's
  * language. The button is Google's white one on both themes: on the dark page
  * the black one read as a strip of account details, not as a button (Google
  * personalises it, "Continue as Johan", when the browser has a Google session).
  */
-fun renderGoogleButton(container: HTMLElement, clientId: String, locale: String, onCredential: (String) -> Unit) {
+fun renderGoogleButton(container: HTMLElement, clientId: String, locale: String, nonceClaim: String, onCredential: (String) -> Unit) {
     val id = window.asDynamic().google.accounts.id
     val config: dynamic = js("({})")
     config.client_id = clientId
     config.ux_mode = "popup"
     config.auto_select = false
+    // The token carries this claim (issue #155): the server's single-use nonce bound to its address.
+    config.nonce = nonceClaim
     config.callback = { response: dynamic -> (response.credential as? String)?.let(onCredential) }
     id.initialize(config)
     val options: dynamic = js("({})")

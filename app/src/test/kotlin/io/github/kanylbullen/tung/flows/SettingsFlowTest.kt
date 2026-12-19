@@ -103,7 +103,7 @@ class SettingsFlowTest : FlowTest() {
 
         clickText(str(Res.string.sync_google_sign_in))
         waitForText(str(Res.string.sync_signed_in_as, fake.googleEmail))
-        assertEquals(listOf("/api/v1/auth/google"), fake.authPaths)
+        assertEquals(listOf("/api/v1/auth/google/nonce", "/api/v1/auth/google"), fake.authPaths)
         clickDescription(str(Res.string.action_back))
         waitForText(str(Res.string.sync_signed_in_as, fake.googleEmail))
         screenshot("3-groups-signed-in")

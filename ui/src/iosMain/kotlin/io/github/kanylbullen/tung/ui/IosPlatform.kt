@@ -107,7 +107,7 @@ class IosPlatform(private val catalogueName: (key: String) -> String?) : AppPlat
     }
 
     @Composable
-    override fun rememberGoogleIdToken(): (suspend (clientId: String) -> GoogleSignInResult)? = null
+    override fun rememberGoogleIdToken(): (suspend (clientId: String, nonceClaim: String) -> GoogleSignInResult)? = null
 
     @Composable
     override fun rememberAppleIdToken(): (suspend () -> AppleSignInResult)? = remember { { appleIdToken() } }

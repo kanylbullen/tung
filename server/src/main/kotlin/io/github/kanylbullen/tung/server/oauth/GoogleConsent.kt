@@ -31,7 +31,7 @@ class GoogleConsent(private val clock: () -> Long = System::currentTimeMillis) {
     private val decoder = Base64.getUrlDecoder()
 
     /** The authorization request as a signed, URL-safe string. */
-    fun state(request: ConsentPage.Request): String {
+    fun state(request: ConsentPage.Request, nonce: String): String {
         val params = listOfNotNull(
             "response_type" to "code",
             "client_id" to request.clientId,
@@ -41,6 +41,7 @@ class GoogleConsent(private val clock: () -> Long = System::currentTimeMillis) {
             "code_challenge" to request.codeChallenge,
             "code_challenge_method" to "S256",
             request.resource?.let { "resource" to it },
+            NONCE_PARAM to nonce,
         ).formUrlEncode()
         val body = encoder.encodeToString(params.toByteArray(Charsets.UTF_8)) + "." + (clock() + STATE_TTL_MS)
         return body + "." + sign("state", body)
@@ -81,6 +82,8 @@ class GoogleConsent(private val clock: () -> Long = System::currentTimeMillis) {
     }
 
     companion object {
+        /** The key of the Google nonce (issue #155) inside a signed [state]; the page's button asked Google for its claim. */
+        const val NONCE_PARAM = "google_nonce"
         const val STATE_TTL_MS = 30 * 60_000L
         const val TICKET_TTL_MS = 10 * 60_000L
     }

@@ -240,8 +240,8 @@ class WebContainer(
         signedIn(serverUrl, auth.register(serverUrl, email, password, languageTag()))
 
     /** Signs in with Google's ID token for [serverUrl]'s client and, on success, pulls the account's log. */
-    suspend fun signInWithGoogle(serverUrl: String, idToken: String): AuthResult =
-        signedIn(serverUrl, auth.signInWithGoogle(serverUrl, idToken, languageTag()))
+    suspend fun signInWithGoogle(serverUrl: String, idToken: String, nonce: String): AuthResult =
+        signedIn(serverUrl, auth.signInWithGoogle(serverUrl, idToken, nonce, languageTag()))
 
     /** Signs in with Apple's ID token for [serverUrl]'s Services ID and, on success, pulls the account's log. */
     suspend fun signInWithApple(serverUrl: String, idToken: String): AuthResult =
