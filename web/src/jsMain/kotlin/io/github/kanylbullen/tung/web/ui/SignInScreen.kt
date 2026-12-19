@@ -3,6 +3,7 @@ package io.github.kanylbullen.tung.web.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,6 +12,8 @@ import androidx.compose.runtime.setValue
 import io.github.kanylbullen.tung.core.sync.ServerUrlCheck
 import io.github.kanylbullen.tung.core.sync.SyncFailure
 import io.github.kanylbullen.tung.core.sync.checkServerUrl
+import io.github.kanylbullen.tung.core.sync.googleNonceClaim
+import io.github.kanylbullen.tung.core.sync.googleNonceOrigin
 import io.github.kanylbullen.tung.web.defaultServerUrl
 import io.github.kanylbullen.tung.web.WebContainer
 import io.github.kanylbullen.tung.web.sync.AuthFailure
@@ -20,6 +23,7 @@ import io.github.kanylbullen.tung.core.sync.OtherAccountChoice
 import io.github.kanylbullen.tung.core.sync.PendingSignIn
 import io.github.kanylbullen.tung.web.sync.SignInMethods
 import kotlinx.browser.window
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.attributes.AutoComplete
 import org.jetbrains.compose.web.attributes.InputType
@@ -70,17 +74,30 @@ fun SignInScreen(container: WebContainer) {
     LaunchedEffect(sameOrigin) {
         methods = sameOrigin?.let { container.auth.methods(it) } ?: SignInMethods(null, null)
     }
+    // The nonce the Google button's token is bound to (issue #155): single use, ten minutes, so a new one
+    // after every attempt and before it runs out.
+    var googleNonce by remember { mutableStateOf<String?>(null) }
+    var nonceRound by remember { mutableStateOf(0) }
+    LaunchedEffect(methods.google, sameOrigin, nonceRound) {
+        googleNonce = null
+        if (methods.google != null && sameOrigin != null) {
+            googleNonce = container.auth.googleNonce(sameOrigin)
+            delay(GOOGLE_NONCE_REFRESH_MS)
+            nonceRound++
+        }
+    }
     var appleReady by remember { mutableStateOf(false) }
     // Apple's window is open: one at a time.
     var applePopup by remember { mutableStateOf(false) }
 
-    fun signInWithGoogle(url: String, idToken: String) {
+    fun signInWithGoogle(url: String, idToken: String, nonce: String) {
         if (busy) return
         busy = true
         error = null
         scope.launch {
-            val result = container.signInWithGoogle(url, idToken)
+            val result = container.signInWithGoogle(url, idToken, nonce)
             busy = false
+            nonceRound++
             if (result is AuthResult.Failed) error = strings.authFailure(result.failure)
         }
     }
@@ -180,19 +197,23 @@ fun SignInScreen(container: WebContainer) {
         val clientId = methods.google
         val appleId = methods.apple
         val providerUrl = sameOrigin
-        if (clientId != null && providerUrl != null) {
-            Div({
+        val nonce = googleNonce
+        val origin = providerUrl?.let(::googleNonceOrigin)
+        if (clientId != null && providerUrl != null && nonce != null && origin != null) {
+            key(nonce) { Div({
                 classes("google")
                 ref { element ->
                     loadGoogleIdentity(
                         ready = {
-                            renderGoogleButton(element, clientId, strings.tag) { token -> signInWithGoogle(providerUrl, token) }
+                            renderGoogleButton(element, clientId, strings.tag, googleNonceClaim(origin, nonce)) { token ->
+                                signInWithGoogle(providerUrl, token, nonce)
+                            }
                         },
                         failed = { error = strings.authFailure(AuthFailure.GOOGLE_FAILED) },
                     )
                     onDispose { }
                 }
-            })
+            }) }
         }
         if (appleId != null && providerUrl != null) {
             Button({
@@ -315,3 +336,6 @@ private fun OtherAccountDialog(container: WebContainer, held: PendingSignIn, onC
         }
     }
 }
+
+/** A Google nonce lives ten minutes on the server; the sign-in page asks for a new one before that. */
+private const val GOOGLE_NONCE_REFRESH_MS = 8 * 60_000L

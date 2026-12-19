@@ -11,7 +11,7 @@ package io.github.kanylbullen.tung.server.oauth
 object ConsentPage {
 
     /** The GIS button: our client id, where Google posts the credential, and the signed request it posts back. */
-    data class GoogleButton(val clientId: String, val loginUri: String, val state: String)
+    data class GoogleButton(val clientId: String, val loginUri: String, val state: String, val nonceClaim: String)
 
     /** Where GIS's script, styles and iframe come from; the page's CSP allows exactly these. */
     const val GIS_SCRIPT = "https://accounts.google.com/gsi/client"
@@ -30,7 +30,7 @@ object ConsentPage {
         val name = escape(request.clientName)
         val googleButton = google?.let {
             """
-    <div id="g_id_onload" data-client_id="${escape(it.clientId)}" data-login_uri="${escape(it.loginUri)}" data-ux_mode="redirect" data-auto_prompt="false" data-itp_support="true"></div>
+    <div id="g_id_onload" data-client_id="${escape(it.clientId)}" data-login_uri="${escape(it.loginUri)}" data-nonce="${escape(it.nonceClaim)}" data-ux_mode="redirect" data-auto_prompt="false" data-itp_support="true"></div>
     <div class="google">
       <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large" data-shape="rectangular" data-text="continue_with" data-logo_alignment="left" data-state="${escape(it.state)}"></div>
     </div>

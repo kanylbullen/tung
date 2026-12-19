@@ -72,8 +72,7 @@ class AppleSignInTest {
     private suspend fun ApplicationTestBuilder.apple(idToken: String): HttpResponse =
         client.post("/api/v1/auth/apple") { jsonBody("""{"id_token": "$idToken"}""") }
 
-    private suspend fun ApplicationTestBuilder.google(idToken: String): HttpResponse =
-        client.post("/api/v1/auth/google") { jsonBody("""{"id_token": "$idToken"}""") }
+    private suspend fun ApplicationTestBuilder.google(make: (claim: String) -> String): HttpResponse = client.googleSignIn(make = make)
 
     private suspend fun ApplicationTestBuilder.me(token: String): JsonObject = client.get("/api/v1/me") { bearerAuth(token) }.json()
 
@@ -113,7 +112,7 @@ class AppleSignInTest {
         // A Google token at the Apple route, an Apple token at the Google route, and one for another app.
         val google = keys.token(email = uniqueEmail())
         assertEquals("invalid_apple_token", apple(google).errorCode())
-        assertEquals("invalid_google_token", google(appleToken()).errorCode())
+        assertEquals("invalid_google_token", google { appleToken() }.errorCode())
         val other = apple(appleToken(aud = "com.example.other"))
         assertEquals(HttpStatusCode.Unauthorized, other.status)
         assertEquals("invalid_apple_token", other.errorCode())
@@ -139,7 +138,7 @@ class AppleSignInTest {
     fun anAccountLinkedToGoogleIsHandedOverToAppleNeverJoinedSilently() = appleTest {
         val email = uniqueEmail()
         val googleSub = UUID.randomUUID().toString()
-        val viaGoogle = google(keys.token(sub = googleSub, email = email))
+        val viaGoogle = google { keys.token(sub = googleSub, email = email, claim = it) }
         assertEquals(HttpStatusCode.OK, viaGoogle.status, viaGoogle.bodyAsText())
         val googleSession = viaGoogle.json()["token"]!!.str
         val userId = viaGoogle.json()["user"]!!.jsonObject["id"]!!.str
@@ -152,7 +151,7 @@ class AppleSignInTest {
         assertTrue(me.flag("google_linked"))
         assertTrue(me.flag("apple_linked"))
         // Both ways in reach it from then on.
-        assertEquals(userId, google(keys.token(sub = googleSub, email = email)).json()["user"]!!.jsonObject["id"]!!.str)
+        assertEquals(userId, google { keys.token(sub = googleSub, email = email, claim = it) }.json()["user"]!!.jsonObject["id"]!!.str)
 
         // Another Apple ID with the same address is not this account's.
         val other = apple(appleToken(email = email))

@@ -97,7 +97,7 @@ class WelcomeMailTest {
         val email = uniqueEmail()
         val sub = UUID.randomUUID().toString()
         repeat(2) {
-            val response = client.post("/api/v1/auth/google") { jsonBody("""{"id_token": "${google.token(sub = sub, email = email)}", "language": "en"}""") }
+            val response = client.googleSignIn(language = "en", origin = "https://tung.example.org") { google.token(sub = sub, email = email, claim = it) }
             assertEquals(HttpStatusCode.OK, response.status)
         }
         assertEquals(listOf("Welcome to Tung"), mailsTo(email, 1).map { it.subject })
@@ -106,7 +106,7 @@ class WelcomeMailTest {
         val linked = uniqueEmail()
         client.register(linked)
         mailsTo(linked, 1)
-        client.post("/api/v1/auth/google") { jsonBody("""{"id_token": "${google.token(sub = UUID.randomUUID().toString(), email = linked)}"}""") }
+        client.googleSignIn(origin = "https://tung.example.org") { google.token(sub = UUID.randomUUID().toString(), email = linked, claim = it) }
         assertEquals(1, mailsTo(linked, 1).size)
     }
 

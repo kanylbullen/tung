@@ -2572,6 +2572,23 @@ from the checkout.
   the JWK of its `kid` from `ServerConfig.googleJwksUrl` (cached per
   `max-age`, else 1 h; an unknown kid refetches, at most once a minute);
   failures are 401 `invalid_google_token`, an unreachable key set 503.
+  **The token is bound to this server's address** (issue #155): `POST
+  /api/v1/auth/google/nonce` issues a nonce (`GoogleNonces`: random, HMAC-signed
+  with a per-process key, ten minutes, single use, remembered once used), the
+  client gives Google `core.sync.googleNonceClaim(origin, nonce)` (SHA-256 of
+  the typed server's `scheme://host[:port]` and the nonce, `googleNonceOrigin`)
+  and sends the nonce with the token, and `Accounts.verifyGoogle` requires the
+  token's `nonce` claim to be the claim for the server's own `publicBaseUrl`
+  (`TUNG_PUBLIC_URL`, else the request's host) and the nonce unused. So a
+  server the user was tricked into typing, which can fetch a nonce here and
+  pass it on, still gets a token for *its* address, which this server refuses.
+  Both `/auth/google` and the consent page's `/oauth/google` (the nonce rides in
+  the signed `state`, the claim in the button's `data-nonce`) require it; an
+  older app, which sends none, must update. A self-hoster reached under another
+  address than `TUNG_PUBLIC_URL` gets 401 `invalid_google_token`. Apple is not
+  covered. The phone asks the nonce first (`SyncAccount.googleNonce`), never
+  signs in to a server without the route, and the web renews its nonce after
+  every attempt and every 8 minutes.
   **Linking rule:** by `users.google_sub`; else, only when `email_verified`,
   the user with that email gets the `google_sub`, and loses its password:
   whoever registered it may not be its owner (confirming the email by its

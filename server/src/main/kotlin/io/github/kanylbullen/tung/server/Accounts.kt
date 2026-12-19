@@ -19,7 +19,10 @@ import org.jetbrains.exposed.sql.update
 import io.github.kanylbullen.tung.core.newId
 import io.github.kanylbullen.tung.server.auth.IdIdentity
 import io.github.kanylbullen.tung.server.auth.IdProvider
+import io.github.kanylbullen.tung.server.auth.GoogleNonces
 import io.github.kanylbullen.tung.server.auth.IdTokens
+import io.github.kanylbullen.tung.core.sync.googleNonceClaim
+import io.github.kanylbullen.tung.core.sync.googleNonceOrigin
 import io.github.kanylbullen.tung.server.oauth.OAuthCodes
 import io.github.kanylbullen.tung.server.oauth.OAuthRefreshTokens
 import io.github.kanylbullen.tung.server.routes.LinkCodes
@@ -156,6 +159,36 @@ class Accounts(
      */
     suspend fun signInWith(provider: IdProvider, idToken: String, language: String? = null): SessionDto =
         session(providerUser(verify(provider, idToken), language))
+
+    /** `POST /auth/google`: [signInWith] for a Google token bound to [nonce] and [origin] ([verifyGoogle]). */
+    suspend fun signInWithGoogle(idToken: String, nonce: String?, origin: String, language: String? = null): SessionDto =
+        session(providerUser(verifyGoogle(idToken, nonce, origin), language))
+
+    /** Issues and checks the nonces of Sign in with Google (issue #155); see [GoogleNonces]. */
+    val googleNonces = GoogleNonces(clock)
+
+    /**
+     * `POST /auth/google` and the consent page's Google step: the ID token
+     * must carry the claim for [nonce] and [origin] (this server's own
+     * address), and [nonce] must be one this server issued, unexpired and unused.
+     * It is used up only after the token itself has verified, so a bad token
+     * burns nobody's nonce, and every refusal is a 401 `invalid_google_token`.
+     */
+    suspend fun verifyGoogle(idToken: String, nonce: String?, origin: String): IdIdentity {
+        val verifier = google ?: throw ApiException(
+            HttpStatusCode.NotFound,
+            "not_configured",
+            "Sign in with Google is not set up on this server.",
+        )
+        if (!googleNonces.valid(nonce)) {
+            throw unauthorized("invalid_google_nonce", "This Google sign-in has expired or was not started on this server. Try again.")
+        }
+        val identity = verifier.verify(idToken, googleNonceClaim(googleNonceOrigin(origin) ?: origin, nonce!!))
+        if (!googleNonces.consume(nonce)) {
+            throw unauthorized("invalid_google_nonce", "This Google sign-in was already used. Try again.")
+        }
+        return identity
+    }
 
     /**
      * A new session token for [user]: the one way login and sign-in with

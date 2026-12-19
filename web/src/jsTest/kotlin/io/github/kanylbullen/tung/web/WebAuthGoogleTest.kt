@@ -40,8 +40,9 @@ class WebAuthGoogleTest {
                 sent = body
                 reply()
             })
-            val result = auth.signInWithGoogle("https://s", "eyJ.token")
+            val result = auth.signInWithGoogle("https://s", "eyJ.token", "n1")
             assertTrue(sent.contains("\"id_token\":\"eyJ.token\""), sent)
+            assertTrue(sent.contains("\"nonce\":\"n1\""), sent)
             return result
         }
         assertEquals(
@@ -50,6 +51,7 @@ class WebAuthGoogleTest {
         )
         fun error(status: Int, code: String) = HttpReply(status, """{"error":{"code":"$code","message":"…"}}""")
         assertEquals(AuthResult.Failed(AuthFailure.GOOGLE_REJECTED), answer { error(401, "invalid_google_token") })
+        assertEquals(AuthResult.Failed(AuthFailure.GOOGLE_REJECTED), answer { error(401, "invalid_google_nonce") })
         assertEquals(AuthResult.Failed(AuthFailure.GOOGLE_EMAIL_UNVERIFIED), answer { error(401, "email_not_verified") })
         assertEquals(AuthResult.Failed(AuthFailure.GOOGLE_ACCOUNT_MISMATCH), answer { error(409, "google_account_mismatch") })
         assertEquals(AuthResult.Failed(AuthFailure.GOOGLE_NOT_OFFERED), answer { error(404, "not_configured") })
@@ -59,9 +61,21 @@ class WebAuthGoogleTest {
     }
 
     @Test
+    fun theNonceComesFromTheServerAndAFailureGivesNone() = runTest {
+        fun nonce(reply: () -> HttpReply) = WebAuth(post = { url, _, _ ->
+            assertEquals("https://s/api/v1/auth/google/nonce", url)
+            reply()
+        })
+        assertEquals("abc.1.sig", nonce { HttpReply(200, """{"nonce":"abc.1.sig","expires_at":1}""") }.googleNonce("https://s"))
+        assertNull(nonce { HttpReply(404, "") }.googleNonce("https://s"))
+        assertNull(nonce { HttpReply(200, """{"nonce":""}""") }.googleNonce("https://s"))
+        assertNull(nonce { throw HttpUnreachable(null) }.googleNonce("https://s"))
+    }
+
+    @Test
     fun theLanguageGoesWithTheTokenForTheWelcomeEmail() = runTest {
         var sent = ""
-        WebAuth(post = { _, body, _ -> sent = body; HttpReply(429, "") }).signInWithGoogle("https://s", "eyJ.token", "sv")
+        WebAuth(post = { _, body, _ -> sent = body; HttpReply(429, "") }).signInWithGoogle("https://s", "eyJ.token", "n1", "sv")
         assertTrue(sent.contains("\"language\":\"sv\""), sent)
     }
 }

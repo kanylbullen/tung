@@ -1,6 +1,8 @@
 package io.github.kanylbullen.tung.server
 
 import com.sun.net.httpserver.HttpServer
+import io.github.kanylbullen.tung.core.sync.googleNonceClaim
+import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
@@ -23,6 +25,8 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import io.github.kanylbullen.tung.server.auth.GoogleNonces
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.net.InetSocketAddress
@@ -44,6 +48,33 @@ import kotlin.test.assertTrue
 
 internal const val CLIENT_ID = "1234-web.apps.googleusercontent.com"
 private const val OTHER_CLIENT_ID = "5678-other.apps.googleusercontent.com"
+
+/** The address the test server answers to: `publicBaseUrl` without `TUNG_PUBLIC_URL`. */
+internal const val TEST_ORIGIN = "http://localhost"
+
+/**
+ * Signs in with Google the way a client does (issue #155): a nonce from the
+ * server, the token made by [make] from the claim for [origin] and that nonce,
+ * both sent. [nonce] replaces the one sent (a missing, wrong or reused one).
+ */
+internal suspend fun HttpClient.googleSignIn(
+    language: String? = null,
+    origin: String = TEST_ORIGIN,
+    nonce: String? = null,
+    make: (claim: String) -> String,
+): HttpResponse {
+    val issued = post("/api/v1/auth/google/nonce").json()["nonce"]!!.str
+    val token = make(googleNonceClaim(origin, issued))
+    return post("/api/v1/auth/google") {
+        jsonBody(
+            buildJsonObject {
+                put("id_token", token)
+                put("nonce", nonce ?: issued)
+                if (language != null) put("language", language)
+            }.toString(),
+        )
+    }
+}
 
 /**
  * Google, as far as tung-server can tell: an RSA key pair per `kid`, and a
@@ -103,6 +134,7 @@ class FakeGoogle : AutoCloseable {
         signWith: String = kid,
         alg: String = "RS256",
         nowSeconds: Long = System.currentTimeMillis() / 1000,
+        claim: String? = null,
         overrides: Map<String, kotlinx.serialization.json.JsonElement> = emptyMap(),
     ): String {
         val header = buildJsonObject {
@@ -121,7 +153,7 @@ class FakeGoogle : AutoCloseable {
             put("iat", nowSeconds)
             put("exp", nowSeconds + 3600)
         }
-        val claims = JsonObject((base + overrides).filterValues { it != JsonNull })
+        val claims = JsonObject((base + (if (claim != null) mapOf("nonce" to JsonPrimitive(claim)) else emptyMap()) + overrides).filterValues { it != JsonNull })
         val signingInput = b64.encodeToString(header.toString().toByteArray()) + "." + b64.encodeToString(claims.toString().toByteArray())
         val signature = Signature.getInstance("SHA256withRSA").run {
             initSign(key(signWith).private)
@@ -150,8 +182,7 @@ class GoogleSignInTest {
             block()
         }
 
-    private suspend fun ApplicationTestBuilder.signIn(idToken: String): HttpResponse =
-        client.post("/api/v1/auth/google") { jsonBody("""{"id_token": "$idToken"}""") }
+    private suspend fun ApplicationTestBuilder.signIn(make: (claim: String) -> String): HttpResponse = client.googleSignIn(make = make)
 
     private suspend fun ApplicationTestBuilder.login(email: String, password: String): HttpResponse =
         client.post("/api/v1/auth/login") { jsonBody("""{"email": "$email", "password": "$password"}""") }
@@ -162,7 +193,7 @@ class GoogleSignInTest {
     fun aNewGoogleUserIsCreatedWithoutAPasswordAndSignsInAgainAsTheSameUser() = googleTest {
         val email = uniqueEmail()
         val sub = UUID.randomUUID().toString()
-        val first = signIn(google.token(sub = sub, email = "  ${email.uppercase()} "))
+        val first = signIn { google.token(sub = sub, email = "  ${email.uppercase()} ", claim = it) }
         assertEquals(HttpStatusCode.OK, first.status, first.bodyAsText())
         val body = first.json()
         val token = body["token"]!!.str
@@ -177,7 +208,7 @@ class GoogleSignInTest {
         assertFalse(me["has_password"]!!.jsonPrimitive.boolean)
         assertTrue(me["google_linked"]!!.jsonPrimitive.boolean)
 
-        val again = signIn(google.token(sub = sub, email = email))
+        val again = signIn { google.token(sub = sub, email = email, claim = it) }
         assertEquals(HttpStatusCode.OK, again.status)
         assertEquals(user["id"]!!.str, again.json()["user"]!!.jsonObject["id"]!!.str)
         assertNotEquals(token, again.json()["token"]!!.str)
@@ -186,7 +217,7 @@ class GoogleSignInTest {
     @Test
     fun aGoogleOnlyUserCannotLogInWithAPassword() = googleTest {
         val email = uniqueEmail()
-        assertEquals(HttpStatusCode.OK, signIn(google.token(email = email)).status)
+        assertEquals(HttpStatusCode.OK, signIn { google.token(email = email, claim = it) }.status)
         // The dummy hash's own password, the one that would match if a null hash fell back to it.
         for (password in listOf("not a real password", "correct horse battery", "")) {
             val response = login(email, password)
@@ -210,7 +241,7 @@ class GoogleSignInTest {
 
         // ...and the address's owner signs in with Google, which verified it.
         val sub = UUID.randomUUID().toString()
-        val linked = signIn(google.token(sub = sub, email = email.uppercase()))
+        val linked = signIn { google.token(sub = sub, email = email.uppercase(), claim = it) }
         assertEquals(HttpStatusCode.OK, linked.status, linked.bodyAsText())
         val user = linked.json()["user"]!!.jsonObject
         assertEquals(userId, user["id"]!!.str, "the same account, so data made before the link is kept")
@@ -229,14 +260,14 @@ class GoogleSignInTest {
         assertEquals(HttpStatusCode.NotFound, claim.status)
 
         // Linked by sub from now on: even an unverified token with another email reaches the account.
-        val bySub = signIn(google.token(sub = sub, email = uniqueEmail(), verified = false))
+        val bySub = signIn { google.token(sub = sub, email = uniqueEmail(), verified = false, claim = it) }
         assertEquals(HttpStatusCode.OK, bySub.status)
         assertEquals(userId, bySub.json()["user"]!!.jsonObject["id"]!!.str)
         // Signing in again does not end the sessions the owner already has.
         assertEquals(userId, me(owner)["id"]!!.str)
 
         // Another Google account with the same verified email is not linked over the first.
-        val other = signIn(google.token(email = email))
+        val other = signIn { google.token(email = email, claim = it) }
         assertEquals(HttpStatusCode.Conflict, other.status)
         assertEquals("google_account_mismatch", other.errorCode())
     }
@@ -252,7 +283,7 @@ class GoogleSignInTest {
         val proof = assertNotNull(accounts.verifyCredentials(Credentials(email, "the squatter's password")))
         val principal = assertNotNull(accounts.authenticate(squatter))
 
-        assertEquals(HttpStatusCode.OK, signIn(google.token(email = email)).status)
+        assertEquals(HttpStatusCode.OK, signIn { google.token(email = email, claim = it) }.status)
 
         val session = assertFailsWith<ApiException> { db.tx { with(accounts) { requirePassword(proof) } } }
         assertEquals(HttpStatusCode.Unauthorized, session.status)
@@ -274,7 +305,7 @@ class GoogleSignInTest {
         assertEquals(HttpStatusCode.Forbidden, refused.status)
         assertEquals("not_admin", refused.errorCode())
 
-        val owner = signIn(google.token(email = admin)).json()["token"]!!.str
+        val owner = signIn { google.token(email = admin, claim = it) }.json()["token"]!!.str
         assertTrue(me(owner)["is_admin"]!!.jsonPrimitive.boolean)
         assertEquals(HttpStatusCode.OK, client.get("/api/v1/admin/users") { bearerAuth(owner) }.status)
     }
@@ -285,31 +316,31 @@ class GoogleSignInTest {
         val passwordToken = client.register(email, "the right password")
         val sub = UUID.randomUUID().toString()
 
-        val refused = signIn(google.token(sub = sub, email = email, verified = false))
+        val refused = signIn { google.token(sub = sub, email = email, verified = false, claim = it) }
         assertEquals(HttpStatusCode.Unauthorized, refused.status)
         assertEquals("email_not_verified", refused.errorCode())
         assertFalse(me(passwordToken)["google_linked"]!!.jsonPrimitive.boolean)
 
-        val noEmail = signIn(google.token(email = null))
+        val noEmail = signIn { google.token(email = null, claim = it) }
         assertEquals(HttpStatusCode.Unauthorized, noEmail.status)
 
         // Nothing was stored for that sub: a later verified sign-in links the password account, not a new one.
         val userId = me(passwordToken)["id"]!!.str
-        val verified = signIn(google.token(sub = sub, email = email))
+        val verified = signIn { google.token(sub = sub, email = email, claim = it) }
         assertEquals(userId, verified.json()["user"]!!.jsonObject["id"]!!.str)
     }
 
     @Test
     fun tokensThatAreNotGoogleTokensForUsAreRejected() = googleTest {
         val now = System.currentTimeMillis() / 1000
-        val cases = mapOf(
-            "wrong audience" to google.token(overrides = mapOf("aud" to JsonPrimitive("someone-else.apps.googleusercontent.com"))),
-            "expired" to google.token(nowSeconds = now - 3600 - 120),
-            "wrong issuer" to google.token(overrides = mapOf("iss" to JsonPrimitive("https://evil.example"))),
-            "no iat" to google.token(overrides = mapOf("iat" to JsonNull)),
-            "bad signature" to google.token(kid = "k1", signWith = "attacker"),
-            "HS256" to google.token(alg = "HS256"),
-            "not a JWT" to "not.a-jwt",
+        val cases = mapOf<String, (String) -> String>(
+            "wrong audience" to { c -> google.token(overrides = mapOf("aud" to JsonPrimitive("someone-else.apps.googleusercontent.com")), claim = c) },
+            "expired" to { c -> google.token(nowSeconds = now - 3600 - 120, claim = c) },
+            "wrong issuer" to { c -> google.token(overrides = mapOf("iss" to JsonPrimitive("https://evil.example")), claim = c) },
+            "no iat" to { c -> google.token(overrides = mapOf("iat" to JsonNull), claim = c) },
+            "bad signature" to { c -> google.token(kid = "k1", signWith = "attacker", claim = c) },
+            "HS256" to { c -> google.token(alg = "HS256", claim = c) },
+            "not a JWT" to { _ -> "not.a-jwt" },
         )
         for ((what, token) in cases) {
             val response = signIn(token)
@@ -318,8 +349,8 @@ class GoogleSignInTest {
         }
 
         // Inside the 60 s leeway, and for the second configured client id: accepted.
-        assertEquals(HttpStatusCode.OK, signIn(google.token(nowSeconds = now - 3600 + 30 - 60)).status)
-        assertEquals(HttpStatusCode.OK, signIn(google.token(overrides = mapOf("aud" to JsonPrimitive(OTHER_CLIENT_ID)))).status)
+        assertEquals(HttpStatusCode.OK, signIn { google.token(nowSeconds = now - 3600 + 30 - 60, claim = it) }.status)
+        assertEquals(HttpStatusCode.OK, signIn { google.token(overrides = mapOf("aud" to JsonPrimitive(OTHER_CLIENT_ID)), claim = it) }.status)
 
         val malformed = client.post("/api/v1/auth/google") { jsonBody("""{"id_token": """) }
         assertEquals(HttpStatusCode.BadRequest, malformed.status)
@@ -329,18 +360,18 @@ class GoogleSignInTest {
 
     @Test
     fun theKeySetIsCachedAndAnUnknownKidRefetchesItOnce() = googleTest {
-        assertEquals(HttpStatusCode.OK, signIn(google.token()).status)
-        assertEquals(HttpStatusCode.OK, signIn(google.token()).status)
+        assertEquals(HttpStatusCode.OK, signIn { google.token(claim = it) }.status)
+        assertEquals(HttpStatusCode.OK, signIn { google.token(claim = it) }.status)
         assertEquals(1, google.fetches.get(), "max-age=3600 keeps the set")
 
         // Google rotates: a token with a kid the cached set lacks fetches the set again and finds it.
         google.publish("k2")
-        assertEquals(HttpStatusCode.OK, signIn(google.token(kid = "k2")).status)
+        assertEquals(HttpStatusCode.OK, signIn { google.token(kid = "k2", claim = it) }.status)
         assertEquals(2, google.fetches.get())
 
         // A kid Google never published: one refetch, then 401; another right after does not refetch.
         google.key("k3")
-        val unknown = signIn(google.token(kid = "k3"))
+        val unknown = signIn { google.token(kid = "k3", claim = it) }
         assertEquals(HttpStatusCode.Unauthorized, unknown.status)
         assertEquals("invalid_google_token", unknown.errorCode())
         assertEquals(2, google.fetches.get(), "the refetch for k2 was under a minute ago")
@@ -349,7 +380,7 @@ class GoogleSignInTest {
     @Test
     fun anUnknownKidRefetchesOnceThenFails() = googleTest {
         google.key("k9")
-        val unknown = signIn(google.token(kid = "k9"))
+        val unknown = signIn { google.token(kid = "k9", claim = it) }
         assertEquals(HttpStatusCode.Unauthorized, unknown.status)
         assertEquals("invalid_google_token", unknown.errorCode())
         assertEquals(2, google.fetches.get(), "the first fetch and exactly one refetch")
@@ -396,7 +427,10 @@ class GoogleSignInTest {
         val csp = page.headers["Content-Security-Policy"]!!
         assertTrue("script-src https://accounts.google.com/gsi/client" in csp, csp)
         assertTrue("frame-src https://accounts.google.com/gsi/" in csp, csp)
-        val state = Regex("""data-state="([^"]+)"""").find(html)!!.groupValues[1].replace("&amp;", "&")
+        // The page's button carries a nonce claim for Google and the signed state carries the nonce (issue #155).
+        fun attr(page: String, name: String) = Regex("""data-$name="([^"]+)"""").find(page)!!.groupValues[1].replace("&amp;", "&")
+        var state = attr(html, "state")
+        var claim = attr(html, "nonce")
 
         val email = uniqueEmail()
         val passwordUser = oauth.http.register(email, "the right password")
@@ -418,16 +452,27 @@ class GoogleSignInTest {
             }
 
         // Google's double-submit cookie must match, and the state must be ours.
-        assertEquals(HttpStatusCode.BadRequest, postGoogle(google.token(email = email), csrfField = "other", state = state).status)
-        assertEquals(HttpStatusCode.BadRequest, postGoogle(google.token(email = email), state = state.dropLast(2) + "xx").status)
-        // A rejected token shows the login page again with the reason.
-        val refused = postGoogle(google.token(email = email, verified = false), state = state)
+        assertEquals(HttpStatusCode.BadRequest, postGoogle(google.token(email = email, claim = claim), csrfField = "other", state = state).status)
+        assertEquals(HttpStatusCode.BadRequest, postGoogle(google.token(email = email, claim = claim), state = state.dropLast(2) + "xx").status)
+        // A token without the page's nonce claim, or with another one, is refused and the page shows again.
+        for (bad in listOf(google.token(email = email), google.token(email = email, claim = googleNonceClaim(TEST_ORIGIN, "other")))) {
+            val noNonce = postGoogle(bad, state = state)
+            assertEquals(HttpStatusCode.OK, noNonce.status)
+            assertTrue("g_id_onload" in noNonce.bodyAsText())
+            assertFalse("Signed in with Google" in noNonce.bodyAsText())
+        }
+        // A rejected token shows the login page again with the reason, and a new button.
+        val refused = postGoogle(google.token(email = email, verified = false, claim = claim), state = state)
         assertEquals(HttpStatusCode.OK, refused.status)
         val refusedPage = refused.bodyAsText()
         assertTrue("g_id_onload" in refusedPage, refusedPage)
         assertTrue("has not verified" in refusedPage, refusedPage)
+        // That attempt used the nonce up: the same page cannot sign in again, the new one can.
+        assertEquals(false, "Signed in with Google" in postGoogle(google.token(email = email, claim = claim), state = state).bodyAsText())
+        state = attr(refusedPage, "state")
+        claim = attr(refusedPage, "nonce")
 
-        val signedIn = postGoogle(google.token(email = email), state = state)
+        val signedIn = postGoogle(google.token(email = email, claim = claim), state = state)
         assertEquals(HttpStatusCode.OK, signedIn.status, signedIn.bodyAsText())
         val consent = signedIn.bodyAsText()
         assertTrue("Signed in with Google as <strong>$email</strong>" in consent, consent)
@@ -465,5 +510,65 @@ class GoogleSignInTest {
         assertEquals(passwordUserId, granted["id"]!!.str)
         assertTrue(granted["google_linked"]!!.jsonPrimitive.boolean)
         assertEquals(HttpStatusCode.Unauthorized, oauth.http.get("/api/v1/me") { bearerAuth(passwordUser) }.status)
+    }
+
+    @Test
+    fun aTokenMustCarryTheClaimOfAFreshUnusedNonceForThisServer() = googleTest {
+        val nonce = client.post("/api/v1/auth/google/nonce").json()
+        assertTrue(nonce["expires_at"]!!.jsonPrimitive.long > System.currentTimeMillis())
+        suspend fun post(idToken: String, nonce: String?) = client.post("/api/v1/auth/google") {
+            jsonBody(buildJsonObject { put("id_token", idToken); if (nonce != null) put("nonce", nonce) }.toString())
+        }
+        val n = nonce["nonce"]!!.str
+
+        // Missing: no nonce in the body, or none in the token.
+        assertEquals("invalid_google_nonce", post(google.token(claim = googleNonceClaim(TEST_ORIGIN, n)), null).errorCode())
+        assertEquals("invalid_google_token", post(google.token(), n).errorCode())
+        // Wrong: a token made for another server's address (the replay of issue #155), another nonce, a nonce this server never issued.
+        assertEquals("invalid_google_token", post(google.token(claim = googleNonceClaim("https://evil.example", n)), n).errorCode())
+        val other = client.post("/api/v1/auth/google/nonce").json()["nonce"]!!.str
+        assertEquals("invalid_google_token", post(google.token(claim = googleNonceClaim(TEST_ORIGIN, other)), n).errorCode())
+        assertEquals("invalid_google_nonce", post(google.token(claim = googleNonceClaim(TEST_ORIGIN, "forged")), "forged").errorCode())
+        val tampered = n.dropLast(2) + "xx"
+        assertEquals("invalid_google_nonce", post(google.token(claim = googleNonceClaim(TEST_ORIGIN, tampered)), tampered).errorCode())
+        // Right, once; then reused.
+        val good = google.token(claim = googleNonceClaim(TEST_ORIGIN, n))
+        assertEquals(HttpStatusCode.OK, post(good, n).status)
+        val reused = post(good, n)
+        assertEquals(HttpStatusCode.Unauthorized, reused.status)
+        assertEquals("invalid_google_nonce", reused.errorCode())
+    }
+
+    @Test
+    fun aNonceExpires() {
+        var now = 1_000_000L
+        val nonces = GoogleNonces { now }
+        val (nonce, expires) = nonces.issue()
+        assertEquals(now + GoogleNonces.TTL_MS, expires)
+        assertTrue(nonces.valid(nonce))
+        now = expires - 1
+        assertTrue(nonces.valid(nonce))
+        now = expires
+        assertFalse(nonces.valid(nonce))
+        assertFalse(nonces.consume(nonce))
+        assertFalse(nonces.valid(null))
+        assertFalse(nonces.valid("a.b.c"))
+        assertFalse(GoogleNonces { now }.valid(nonce), "another process's key does not know it")
+    }
+
+    @Test
+    fun withoutAClientIdThereIsNoNonce() = tungTest {
+        assertEquals("not_configured", client.post("/api/v1/auth/google/nonce").errorCode())
+    }
+
+    @Test
+    fun withAPublicUrlTheTokenMustBeBoundToThatAddressWhateverHostTheRequestNames() = testApplication {
+        environment { config = MapApplicationConfig() }
+        application {
+            module(TestDatabase.config().copy(googleClientIds = listOf(CLIENT_ID), googleJwksUrl = google.jwksUrl, publicUrl = "https://tung.example.org"))
+        }
+        // The address the client typed is the public one: signs in. The request's own host (localhost) does not count.
+        assertEquals(HttpStatusCode.OK, client.googleSignIn(origin = "https://tung.example.org") { google.token(claim = it) }.status)
+        assertEquals("invalid_google_token", client.googleSignIn { google.token(claim = it) }.errorCode())
     }
 }

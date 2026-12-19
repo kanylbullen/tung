@@ -10,6 +10,8 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.kanylbullen.tung.R
 import io.github.kanylbullen.tung.auth.GoogleSignInResult
+import io.github.kanylbullen.tung.core.sync.googleNonceClaim
+import io.github.kanylbullen.tung.core.sync.googleNonceOrigin
 import io.github.kanylbullen.tung.sync.FakeSyncServer
 import io.github.kanylbullen.tung.sync.WorkManagerSyncScheduler
 import org.junit.After
@@ -66,7 +68,13 @@ class GoogleSignInFlowTest : FlowTest() {
         screenshot("2-signed-in-with-google")
         assertEquals(listOf("1234-web.apps.googleusercontent.com"), app.google.requestedClientIds)
         assertEquals(listOf(fake.googleIdToken), fake.googleTokens)
-        assertEquals(listOf("/api/v1/auth/google"), fake.authPaths)
+        // Bound to this server (issue #155): the server's nonce goes up, and Google was asked for its claim for this address.
+        assertEquals(1, fake.googleNonces.size)
+        assertEquals(
+            listOf(googleNonceClaim(googleNonceOrigin(fake.baseUrl)!!, fake.googleNonces.single())),
+            app.google.requestedNonceClaims,
+        )
+        assertEquals(listOf("/api/v1/auth/google/nonce", "/api/v1/auth/google"), fake.authPaths)
         assertEquals(fake.token, app.tokens.token)
         // The rest is the password sign-in's: the periodic sync and a first one.
         assertEquals(1, workManager.getWorkInfosForUniqueWork(WorkManagerSyncScheduler.PERIODIC_WORK).get().size)
