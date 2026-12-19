@@ -16,7 +16,6 @@ import io.github.kanylbullen.tung.server.clientKey
 import io.github.kanylbullen.tung.server.forbidden
 import io.github.kanylbullen.tung.server.lockUser
 import io.github.kanylbullen.tung.server.rateLimited
-import io.github.kanylbullen.tung.server.requireLiveToken
 import io.github.kanylbullen.tung.server.unauthorized
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.authenticate
@@ -28,6 +27,7 @@ import io.ktor.server.routing.post
 import java.security.SecureRandom
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.serialization.Serializable
 import org.jetbrains.exposed.exceptions.ExposedSQLException
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
@@ -113,56 +113,69 @@ fun Route.linkRoutes(db: Db, accounts: Accounts, clock: () -> Long = System::cur
             if (principal.scope != Tokens.SCOPE_WRITE) {
                 throw forbidden("insufficient_scope", "This token is read-only. Use a token with scope 'write' to link a device.")
             }
-            if (!startLimit.tryAcquire(principal.userId)) throw rateLimited()
-            call.respond(HttpStatusCode.Created, startCode(db, principal, random, clock()))
+            call.respond(HttpStatusCode.Created, startCode(db, accounts, startLimit, principal, random, clock()))
         }
     }
 
     bodyLimit(PUBLIC_MAX_BODY_BYTES) { post("/link/claim") {
         if (!claimLimit.tryAcquire(clientKey(call))) throw rateLimited()
-        if (claimFailures.isExhausted(ALL_CLIENTS)) throw rateLimited()
         val code = call.receive<LinkClaim>().code.trim()
         if (!CODE_PATTERN.matches(code)) throw invalidCode()
+        val failureSlot = claimFailures.acquireSlot(ALL_CLIENTS) ?: throw rateLimited()
         val now = clock()
-        val claimed = db.tx {
-            // The owner's lock first, as every path that issues a credential: an account handed to its Google
-            // owner deletes its link codes under it, so a claim that waited finds the code gone.
-            val owner = LinkCodes.selectAll().where { LinkCodes.code eq code }.singleOrNull()?.get(LinkCodes.userId)
-                ?: return@tx null
-            lockUser(owner)
-            // One statement decides: a concurrent second claim waits on the row lock, then matches nothing.
-            val changed = LinkCodes.update({
-                (LinkCodes.code eq code) and LinkCodes.claimedAt.isNull() and (LinkCodes.expiresAt greater now)
-            }) { it[claimedAt] = now }
-            if (changed == 0) return@tx null
-            val userId = LinkCodes.selectAll().where { LinkCodes.code eq code }.single()[LinkCodes.userId]
-            val token = Tokens.generate()
-            ApiTokens.insert {
-                it[id] = newId()
-                it[ApiTokens.userId] = userId
-                it[name] = LINK_TOKEN_NAME
-                it[tokenHash] = Tokens.hash(token)
-                it[scope] = Tokens.SCOPE_WRITE
-                it[createdAt] = now
+        val session = try {
+            db.tx {
+                // The owner's lock first, as every path that issues a credential: an account handed to its Google
+                // owner deletes its link codes under it, so a claim that waited finds the code gone.
+                val owner = LinkCodes.selectAll().where { LinkCodes.code eq code }.singleOrNull()?.get(LinkCodes.userId)
+                    ?: return@tx null
+                lockUser(owner)
+                // One statement decides: a concurrent second claim waits on the row lock, then matches nothing,
+                // and pinning userId ensures a recycled code cannot bypass the new owner's lockUser.
+                val changed = LinkCodes.update({
+                    (LinkCodes.code eq code) and (LinkCodes.userId eq owner) and
+                        LinkCodes.claimedAt.isNull() and (LinkCodes.expiresAt greater now)
+                }) { it[claimedAt] = now }
+                if (changed == 0) return@tx null
+                val token = Tokens.generate()
+                ApiTokens.insert {
+                    it[id] = newId()
+                    it[ApiTokens.userId] = owner
+                    it[name] = LINK_TOKEN_NAME
+                    it[tokenHash] = Tokens.hash(token)
+                    it[scope] = Tokens.SCOPE_WRITE
+                    it[createdAt] = now
+                }
+                SessionDto(token, with(accounts) { user(owner) })
             }
-            userId to token
-        } ?: run {
-            // A guess that missed counts against everyone's budget; see LINK_CLAIM_FAILURES_PER_TTL.
-            claimFailures.tryAcquire(ALL_CLIENTS)
-            throw invalidCode()
-        }
-        call.respond(SessionDto(claimed.second, accounts.me(claimed.first)))
+        } catch (t: Throwable) {
+            claimFailures.releaseSlot(ALL_CLIENTS, failureSlot)
+            throw t
+        } ?: throw invalidCode()
+        claimFailures.releaseSlot(ALL_CLIENTS, failureSlot)
+        call.respond(session)
     } }
 }
 
 /** Deletes expired codes, then inserts a fresh one for [userId]; draws again on the rare collision. */
-private suspend fun startCode(db: Db, principal: TokenPrincipal, random: SecureRandom, now: Long): LinkCode {
+private suspend fun startCode(
+    db: Db,
+    accounts: Accounts,
+    startLimit: SlidingWindowLimiter,
+    principal: TokenPrincipal,
+    random: SecureRandom,
+    now: Long,
+): LinkCode {
     val userId = principal.userId
-    repeat(MAX_ATTEMPTS) {
+    repeat(MAX_ATTEMPTS) { attempt ->
         val code = "%06d".format(random.nextInt(1_000_000))
         val inserted = try {
             db.tx {
-                requireLiveToken(principal)
+                lockUser(userId)
+                with(accounts) {
+                    requireSession(principal, "Link a watch from the app or the web, signed in with your password, Google or Apple.")
+                }
+                if (attempt == 0 && !startLimit.tryAcquire(userId)) throw rateLimited()
                 LinkCodes.deleteWhere { expiresAt less now }
                 if (!LinkCodes.selectAll().where { LinkCodes.code eq code }.empty()) return@tx false
                 LinkCodes.insert {
@@ -193,42 +206,82 @@ private fun invalidCode() =
 /**
  * At most [limit] acquisitions per key in any [windowMillis]. In memory, so
  * per server process, which is enough for codes that live ten minutes. Keys
- * with no recent use are dropped as the map grows.
+ * with no recent use are pruned periodically once [maxKeys] is reached, and
+ * new keys are refused while the map remains full.
  */
 internal class SlidingWindowLimiter(
     private val limit: Int,
     private val windowMillis: Long,
     private val clock: () -> Long,
+    private val maxKeys: Int = MAX_KEYS,
 ) {
     private val hits = ConcurrentHashMap<String, ArrayDeque<Long>>()
+    private val lastPrune = AtomicLong(UNSET)
+    private val pruneIntervalMs = minOf(windowMillis, MAX_PRUNE_INTERVAL_MS)
 
-    fun tryAcquire(key: String): Boolean {
+    fun tryAcquire(key: String): Boolean = acquireSlot(key) != null
+
+    /**
+     * Atomically reserves one acquisition slot for [key], returning its timestamp
+     * (for [releaseSlot]) or null if the key is at [limit] or the map is at [maxKeys].
+     */
+    fun acquireSlot(key: String): Long? {
         val now = clock()
-        if (hits.size > PRUNE_AT) prune(now)
-        val times = hits.computeIfAbsent(key) { ArrayDeque() }
-        synchronized(times) {
-            while (times.isNotEmpty() && times.peekFirst() <= now - windowMillis) times.pollFirst()
-            if (times.size >= limit) return false
-            times.addLast(now)
-            return true
+        if (hits.size >= maxKeys) maybePrune(now)
+        if (!hits.containsKey(key) && hits.size >= maxKeys) return null
+        var acquired: Long? = null
+        hits.compute(key) { _, existing ->
+            if (existing == null) {
+                if (limit <= 0 || hits.size >= maxKeys) return@compute null
+                acquired = now
+                ArrayDeque<Long>().apply { addLast(now) }
+            } else {
+                while (existing.isNotEmpty() && existing.peekFirst() <= now - windowMillis) existing.pollFirst()
+                if (existing.size < limit) {
+                    existing.addLast(now)
+                    acquired = now
+                }
+                if (existing.isEmpty()) null else existing
+            }
+        }
+        return acquired
+    }
+
+    /** Releases a previously acquired slot stamped with [stamp]. */
+    fun releaseSlot(key: String, stamp: Long) {
+        hits.computeIfPresent(key) { _, times ->
+            times.removeLastOccurrence(stamp)
+            if (times.isEmpty()) null else times
         }
     }
 
     /** True when [key] has no acquisition left in the current window; acquires nothing. */
     fun isExhausted(key: String): Boolean {
         val now = clock()
-        val times = hits[key] ?: return false
-        synchronized(times) {
+        var exhausted = false
+        hits.computeIfPresent(key) { _, times ->
             while (times.isNotEmpty() && times.peekFirst() <= now - windowMillis) times.pollFirst()
-            return times.size >= limit
+            exhausted = times.size >= limit
+            if (times.isEmpty()) null else times
+        }
+        return exhausted
+    }
+
+    private fun maybePrune(now: Long) {
+        val prev = lastPrune.get()
+        if (prev != UNSET && now >= prev && now - prev < pruneIntervalMs) return
+        if (!lastPrune.compareAndSet(prev, now)) return
+        for (k in hits.keys) {
+            hits.computeIfPresent(k) { _, times ->
+                while (times.isNotEmpty() && times.peekFirst() <= now - windowMillis) times.pollFirst()
+                if (times.isEmpty()) null else times
+            }
         }
     }
 
-    private fun prune(now: Long) {
-        hits.entries.removeIf { (_, times) -> synchronized(times) { times.peekLast()?.let { it <= now - windowMillis } ?: true } }
-    }
-
-    private companion object {
-        const val PRUNE_AT = 10_000
+    companion object {
+        const val MAX_KEYS = 10_000
+        private const val MAX_PRUNE_INTERVAL_MS = 10_000L
+        private const val UNSET = Long.MIN_VALUE
     }
 }

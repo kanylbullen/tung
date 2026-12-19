@@ -177,8 +177,7 @@ fun Route.apiRoutes(
             } }
 
             post("/auth/logout") {
-                val principal = call.user()
-                accounts.revokeToken(principal.userId, principal.tokenId)
+                accounts.logout(call.user())
                 call.respond(HttpStatusCode.NoContent)
             }
 
@@ -211,7 +210,7 @@ fun Route.apiRoutes(
                 get { call.respond(accounts.listTokens(call.user())) }
                 post { call.respond(HttpStatusCode.Created, accounts.createToken(call.user(), call.receive())) }
                 delete("/{id}") {
-                    accounts.revokeToken(call.user().userId, call.pathId())
+                    accounts.revokeToken(call.user(), call.pathId())
                     call.respond(HttpStatusCode.NoContent)
                 }
             }

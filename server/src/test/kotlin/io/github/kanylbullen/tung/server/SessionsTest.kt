@@ -24,6 +24,7 @@ import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.update
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -208,6 +209,43 @@ class SessionsTest {
                 assertNull(TesterSignups.selectAll().where { TesterSignups.email eq email }.singleOrNull())
                 assertNotNull(TesterSignups.selectAll().where { TesterSignups.email eq stranger }.singleOrNull())
             }
+        }
+    }
+
+    @Test
+    fun revokedPrincipalIsRefusedBySessionOperations() = tungTest {
+        val adminEmail = uniqueEmail()
+        val adminSession = client.register(adminEmail)
+        val adminId = client.userId(adminSession)
+        val adminTokenId = client.authedGet("/api/v1/tokens", adminSession).json()["tokens"]!!.jsonArray
+            .single().jsonObject["id"]!!.str
+
+        val targetEmail = uniqueEmail()
+        val targetSession = client.register(targetEmail)
+        val targetId = client.userId(targetSession)
+        val targetTokenId = client.authedGet("/api/v1/tokens", targetSession).json()["tokens"]!!.jsonArray
+            .single().jsonObject["id"]!!.str
+
+        Db.connect(TestDatabase.config()).use { db ->
+            db.tx {
+                ApiTokens.update({ ApiTokens.id eq adminTokenId }) { it[revokedAt] = System.currentTimeMillis() }
+            }
+            val accounts = Accounts(db)
+            val admins = Admins(db, setOf(adminEmail), requireProof = false)
+            val revoked = TokenPrincipal(adminId, adminTokenId, Tokens.SCOPE_WRITE, emailVerified = true)
+
+            suspend fun assertUnauthorized(action: suspend () -> Unit) {
+                val error = assertFailsWith<ApiException> { action() }
+                assertEquals(HttpStatusCode.Unauthorized, error.status)
+                assertEquals("unauthorized", error.code)
+            }
+
+            assertUnauthorized { accounts.deleteAccount(revoked, adminEmail) }
+            assertUnauthorized { accounts.signOutOthers(revoked, null) }
+            assertUnauthorized { accounts.changePassword(revoked, PasswordChange("correct horse battery", "a brand new password"), null) }
+            assertUnauthorized { accounts.createToken(revoked, NewToken("script", Tokens.SCOPE_WRITE)) }
+            assertUnauthorized { accounts.revokeToken(revoked, targetTokenId) }
+            assertUnauthorized { accounts.deleteAccountAsAdmin(revoked, admins, targetId, targetEmail) }
         }
     }
 }

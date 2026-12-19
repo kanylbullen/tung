@@ -53,15 +53,24 @@ class GoogleConsent(private val clock: () -> Long = System::currentTimeMillis) {
         return runCatching { decoder.decode(encoded).decodeToString().parseUrlEncodedParameters() }.getOrNull()
     }
 
-    fun ticket(userId: String, csrf: String, clientId: String): String {
-        val body = encoder.encodeToString(userId.toByteArray(Charsets.UTF_8)) + "." + (clock() + TICKET_TTL_MS)
+    data class Ticket(val userId: String, val sub: String, val evictionGen: Long)
+
+    fun ticket(userId: String, sub: String, evictionGen: Long, csrf: String, clientId: String): String {
+        val params = listOf("u" to userId, "s" to sub, "g" to evictionGen.toString()).formUrlEncode()
+        val body = encoder.encodeToString(params.toByteArray(Charsets.UTF_8)) + "." + (clock() + TICKET_TTL_MS)
         return body + "." + sign("ticket|$csrf|$clientId", body)
     }
 
-    /** The user id of a valid [ticket] for this CSRF token and client, else null. */
-    fun readTicket(ticket: String?, csrf: String, clientId: String): String? {
+    /** The signed identity of a valid [ticket] for this CSRF token and client, else null. */
+    fun readTicket(ticket: String?, csrf: String, clientId: String): Ticket? {
         val body = verified("ticket|$csrf|$clientId", ticket) ?: return null
-        return runCatching { decoder.decode(body.substringBefore('.')).decodeToString() }.getOrNull()
+        val params = runCatching {
+            decoder.decode(body.substringBefore('.')).decodeToString().parseUrlEncodedParameters()
+        }.getOrNull() ?: return null
+        val userId = params["u"]?.takeIf { it.isNotEmpty() } ?: return null
+        val sub = params["s"]?.takeIf { it.isNotEmpty() } ?: return null
+        val gen = params["g"]?.toLongOrNull() ?: return null
+        return Ticket(userId, sub, gen)
     }
 
     /** `payload.expiry` of a signed value when the signature matches and it is unexpired. */

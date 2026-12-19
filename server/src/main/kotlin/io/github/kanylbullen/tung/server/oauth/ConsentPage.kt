@@ -86,8 +86,22 @@ ${hidden(request, csrf)}
     private fun what(request: Request): String =
         if (OAuthScopes.WRITE in request.scope.split(' ')) "read and change your training log" else "read your training log"
 
+    internal fun redirectTarget(redirectUri: String): String = runCatching {
+        val uri = java.net.URI(redirectUri)
+        val scheme = uri.scheme
+        val host = uri.host
+        when {
+            scheme.equals("https", ignoreCase = true) && host != null ->
+                if (uri.port != -1) "$host:${uri.port}" else host
+            scheme != null && host != null ->
+                if (uri.port != -1) "$scheme://$host:${uri.port}" else "$scheme://$host"
+            scheme != null -> "$scheme:"
+            else -> redirectUri
+        }
+    }.getOrNull() ?: redirectUri
+
     private fun footer(request: Request): String {
-        val target = runCatching { java.net.URI(request.redirectUri).let { it.host ?: it.scheme } }.getOrNull() ?: request.redirectUri
+        val target = redirectTarget(request.redirectUri)
         return """<p class="muted">Allowing sends you back to ${escape(target)}. You can end this access at any time by revoking
     the API token named <strong>mcp:${escape(request.clientName)}</strong> in Tung.</p>"""
     }

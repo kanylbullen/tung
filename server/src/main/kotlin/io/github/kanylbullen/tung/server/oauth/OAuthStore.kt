@@ -215,8 +215,17 @@ class OAuthStore(private val db: Db, private val clock: () -> Long = System::cur
      */
     suspend fun refresh(client: OAuthClient, refreshToken: String): IssuedTokens {
         val now = clock()
+        val hash = sha256(refreshToken)
         val outcome: Result<IssuedTokens> = db.tx {
-            val row = OAuthRefreshTokens.selectAll().where { OAuthRefreshTokens.tokenHash eq sha256(refreshToken) }.forUpdate().singleOrNull()
+            val peek = OAuthRefreshTokens.selectAll().where { OAuthRefreshTokens.tokenHash eq hash }.singleOrNull()
+                ?: return@tx failure("The refresh token is unknown.")
+            if (peek[OAuthRefreshTokens.clientId] != client.id) return@tx failure("The refresh token was issued to another client.")
+            val userId = peek[OAuthRefreshTokens.userId]
+            val peekTokenId = peek[OAuthRefreshTokens.apiTokenId]
+            // Same lock order as Accounts.endAccess and revokeGrant: user lock, api_tokens, then oauth_refresh_tokens.
+            lockUser(userId)
+            val token = ApiTokens.selectAll().where { ApiTokens.id eq peekTokenId }.forUpdate().singleOrNull()
+            val row = OAuthRefreshTokens.selectAll().where { OAuthRefreshTokens.tokenHash eq hash }.forUpdate().singleOrNull()
                 ?: return@tx failure("The refresh token is unknown.")
             if (row[OAuthRefreshTokens.clientId] != client.id) return@tx failure("The refresh token was issued to another client.")
             val tokenId = row[OAuthRefreshTokens.apiTokenId]
@@ -225,8 +234,7 @@ class OAuthStore(private val db: Db, private val clock: () -> Long = System::cur
                 return@tx failure("The refresh token was already used or revoked. Connect again.")
             }
             if (row[OAuthRefreshTokens.expiresAt] <= now) return@tx failure("The refresh token has expired. Connect again.")
-            val token = ApiTokens.selectAll().where { ApiTokens.id eq tokenId }.forUpdate().single()
-            if (token[ApiTokens.revokedAt] != null) return@tx failure("Access was revoked in Tung. Connect again.")
+            if (token == null || token[ApiTokens.revokedAt] != null) return@tx failure("Access was revoked in Tung. Connect again.")
 
             val accessToken = Tokens.generate()
             ApiTokens.update({ ApiTokens.id eq tokenId }) {

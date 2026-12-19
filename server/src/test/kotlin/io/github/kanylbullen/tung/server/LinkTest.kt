@@ -2,6 +2,7 @@ package io.github.kanylbullen.tung.server
 
 import io.github.kanylbullen.tung.server.routes.LINK_CLAIM_FAILURES_PER_TTL
 import io.github.kanylbullen.tung.server.routes.LINK_START_PER_MINUTE
+import io.github.kanylbullen.tung.server.routes.SlidingWindowLimiter
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -17,6 +18,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.exposed.sql.TextColumnType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Link codes (issue #30): a signed-in device asks for a code, a watch trades it for a token. */
@@ -59,7 +63,10 @@ class LinkTest {
         val tokens = client.get("/api/v1/tokens") { bearerAuth(session) }.json()["tokens"]!!.jsonArray.map { it.jsonObject }
         val watch = tokens.single { it["name"]!!.str == "watch" }
         assertEquals("write", watch["scope"]!!.str)
-        assertEquals(HttpStatusCode.Created, client.start(watchToken).status)
+        assertEquals(HttpStatusCode.OK, client.putWorkout(watchToken, id(), """{"started_at": 1000}""").status)
+        val refusedStart = client.start(watchToken)
+        assertEquals(HttpStatusCode.Forbidden, refusedStart.status)
+        assertEquals("session_required", refusedStart.errorCode())
 
         val again = client.claim(code)
         assertEquals(HttpStatusCode.NotFound, again.status)
@@ -174,5 +181,48 @@ class LinkTest {
         val response = client.post("/api/v1/link/claim") { jsonBody(paddedJson(PUBLIC_MAX_BODY_BYTES.toInt() + 1, field = "code")) }
         assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
         assertEquals("payload_too_large", response.errorCode())
+    }
+
+    @Test
+    fun apiTokenCannotStartLinkOrSpendStartBudget() = tungTest {
+        val session = client.register()
+        val apiToken = client.post("/api/v1/tokens") {
+            bearerAuth(session)
+            jsonBody("""{"name": "my script", "scope": "write"}""")
+        }.json()["token"]!!.str
+
+        repeat(LINK_START_PER_MINUTE + 1) {
+            val refused = client.start(apiToken)
+            assertEquals(HttpStatusCode.Forbidden, refused.status)
+            assertEquals("session_required", refused.errorCode())
+        }
+        assertEquals(HttpStatusCode.Created, client.start(session).status)
+    }
+
+    @Test
+    fun slidingWindowLimiterCapsKeysAndRecoversAfterWindow() {
+        var now = 0L
+        val limiter = SlidingWindowLimiter(limit = 2, windowMillis = 1_000L, clock = { now }, maxKeys = 3)
+
+        assertTrue(limiter.tryAcquire("k1"))
+        assertTrue(limiter.tryAcquire("k2"))
+        assertTrue(limiter.tryAcquire("k3"))
+        assertFalse(limiter.tryAcquire("k4"), "new key is refused while map is full")
+        assertTrue(limiter.tryAcquire("k1"), "existing key still works within limit")
+        assertFalse(limiter.tryAcquire("k1"), "existing key still obeys its limit")
+
+        now = 1_000L
+        assertTrue(limiter.tryAcquire("k4"), "expired entries are pruned after the window")
+    }
+
+    @Test
+    fun slidingWindowLimiterAcquireAndReleaseSlots() {
+        var now = 10_000L
+        val limiter = SlidingWindowLimiter(limit = 1, windowMillis = 60_000L, clock = { now })
+
+        val slot = assertNotNull(limiter.acquireSlot("*"))
+        assertNull(limiter.acquireSlot("*"))
+        limiter.releaseSlot("*", slot)
+        assertNotNull(limiter.acquireSlot("*"))
     }
 }
