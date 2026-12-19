@@ -1782,9 +1782,13 @@ watchOS, so the screens are Swift; everything below them is the shared code.
   In a debug build, the launch argument `-demo workout` (or `-demo rest`)
   starts a demo routine, for the simulator and screenshots. CI builds it for
   the simulator in the `ios` job and compiles data's watchOS klibs on Linux.
-- **Not shipped yet**: the watch app is not embedded in the iPhone app and has
-  no App Store Connect record; the bundle id is
-  `io.github.kanylbullen.tung.watchkitapp`. Tried only in the simulator.
+- **Shipped inside the iPhone app**: the `Tung` target depends on `TungWatch`,
+  which XcodeGen embeds in the app's `Watch/` folder, so `testflight.sh`
+  uploads both in one archive and a paired watch offers the app (no App Store
+  Connect record of its own). The bundle id is
+  `io.github.kanylbullen.tung.watchkitapp`, a child of the phone's as embedding
+  requires; the export's cloud signing makes its App ID and profile. The first
+  TestFlight build with it is the first time it runs on a real watch.
 
 ## Ongoing workout and push
 

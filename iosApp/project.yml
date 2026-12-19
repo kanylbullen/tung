@@ -22,6 +22,12 @@ targets:
     scheme: {}
     sources:
       - Tung
+    # The Apple Watch app goes in the iPhone app's Watch folder, so it ships in
+    # the same archive (TestFlight, the App Store) and a paired watch offers it.
+    # A target dependency, so TungWatch (and its Gradle step) builds first, never
+    # beside the iPhone app's Gradle step.
+    dependencies:
+      - target: TungWatch
     info:
       path: Tung/Info.plist
       properties:
@@ -93,8 +99,8 @@ targets:
           ./gradlew :ui:embedAndSignAppleFrameworkForXcode --no-daemon
   # The Apple Watch app: SwiftUI screens over the data module's watchOS
   # framework TungWatchCore (Kotlin's `watch/TungWatch`). It runs on its own
-  # (linked to an account with a code from the phone) and is not yet embedded
-  # in the iPhone app; build it alone with `-scheme TungWatch`.
+  # (linked to an account with a code from the phone) and is embedded in the
+  # iPhone app above; build it alone with `-scheme TungWatch`.
   TungWatch:
     type: application
     platform: watchOS
