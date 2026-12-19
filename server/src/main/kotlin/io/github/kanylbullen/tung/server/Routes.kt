@@ -146,7 +146,7 @@ fun Route.apiRoutes(
             }
             post("/auth/google") {
                 val body = call.receive<IdTokenSignIn>()
-                call.respond(accounts.signInWithGoogle(body.idToken, body.nonce, call.publicBaseUrl(config), body.language))
+                call.respond(accounts.signInWithGoogle(body.idToken, body.nonce, config.publicUrl.orEmpty(), body.language))
             }
             post("/auth/google/nonce") {
                 if (accounts.google == null) throw ApiException(HttpStatusCode.NotFound, "not_configured", "Sign in with Google is not set up on this server.")

@@ -99,7 +99,11 @@ fun Application.module(config: ServerConfig, db: Db = Db.connect(config)) {
     }
 
     // Sign in with Google (issue #51), only with a client id.
-    val google = config.googleClientIds.takeIf { it.isNotEmpty() }?.let { IdTokens(IdProvider.GOOGLE, it, config.googleJwksUrl, config.clock) }
+    // Only with TUNG_PUBLIC_URL (issue #155): the nonce binds a token to the server's address, which must not come from the request's Host.
+    if (config.googleClientIds.isNotEmpty() && config.publicUrl == null) {
+        log.warn("TUNG_GOOGLE_CLIENT_ID is set without TUNG_PUBLIC_URL: Sign in with Google is off, because its tokens are bound to the public address.")
+    }
+    val google = config.googleClientIds.takeIf { it.isNotEmpty() && config.publicUrl != null }?.let { IdTokens(IdProvider.GOOGLE, it, config.googleJwksUrl, config.clock) }
     // Sign in with Apple, only with a Services ID (the web) or a bundle id (an iPhone app).
     val apple = config.appleClientIds.takeIf { it.isNotEmpty() }?.let { IdTokens(IdProvider.APPLE, it, config.appleJwksUrl, config.clock) }
     // Welcome emails (a new account, a test sign-up), only with TUNG_RESEND_API_KEY; sent on the application's scope.

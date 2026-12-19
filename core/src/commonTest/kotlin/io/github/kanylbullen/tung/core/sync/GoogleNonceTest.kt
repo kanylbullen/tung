@@ -26,6 +26,8 @@ class GoogleNonceTest {
         assertEquals("http://host", googleNonceOrigin("http://host:80"))
         assertNull(googleNonceOrigin("ftp://host"))
         assertNull(googleNonceOrigin("tung.example"))
+        assertNull(googleNonceOrigin("https://real.example@evil.example"))
+        assertNull(googleNonceOrigin("https://real.example\\@evil.example"))
     }
 
     @Test

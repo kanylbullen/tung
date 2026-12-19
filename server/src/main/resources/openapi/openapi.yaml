@@ -290,7 +290,7 @@ paths:
         reached it (lower case, no default port, no path), and sends the
         server's `nonce` here as `nonce`. The token's `nonce` claim must be
         that value for this server's own public address (`TUNG_PUBLIC_URL`,
-        else the request's host), and the nonce must be issued by this
+        never the request's host; without it Google sign-in is off), and the nonce must be issued by this
         process, unexpired (10 minutes) and unused; a token fetched for another
         server's address never signs in here. Refused as 401
         `invalid_google_nonce` (unknown, expired, used) or

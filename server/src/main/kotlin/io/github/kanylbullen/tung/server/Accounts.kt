@@ -183,7 +183,8 @@ class Accounts(
         if (!googleNonces.valid(nonce)) {
             throw unauthorized("invalid_google_nonce", "This Google sign-in has expired or was not started on this server. Try again.")
         }
-        val identity = verifier.verify(idToken, googleNonceClaim(googleNonceOrigin(origin) ?: origin, nonce!!))
+        val bound = googleNonceOrigin(origin) ?: throw unauthorized("invalid_google_token", "This server has no public address to bind a Google sign-in to.")
+        val identity = verifier.verify(idToken, googleNonceClaim(bound, nonce ?: ""))
         if (!googleNonces.consume(nonce)) {
             throw unauthorized("invalid_google_nonce", "This Google sign-in was already used. Try again.")
         }
@@ -219,6 +220,8 @@ class Accounts(
 
     /** The identity in [provider]'s ID token; 404 `not_configured` when the instance has no client id for it. */
     suspend fun verify(provider: IdProvider, idToken: String): IdIdentity {
+        // Google's tokens are bound to a nonce and this server's address: only verifyGoogle may check them (issue #155).
+        require(provider != IdProvider.GOOGLE) { "Google tokens are verified by verifyGoogle" }
         val verifier = when (provider) {
             IdProvider.GOOGLE -> google
             IdProvider.APPLE -> apple

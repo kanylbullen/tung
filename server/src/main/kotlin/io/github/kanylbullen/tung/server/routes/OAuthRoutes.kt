@@ -98,11 +98,13 @@ fun Route.oauthRoutes(config: ServerConfig, accounts: Accounts, store: OAuthStor
         // A nonce per page (issue #155): Google signs its claim into the token, and the signed state carries the nonce back.
         val (nonce, _) = accounts.googleNonces.issue()
         val base = publicBaseUrl(config)
+        // The claim is for the configured public address, never the request's host (issue #155).
+        val bound = config.publicUrl ?: return@let null
         ConsentPage.GoogleButton(
             it.clientIds.first(),
             "$base/oauth/google",
             googleConsent.state(request, nonce),
-            googleNonceClaim(googleNonceOrigin(base) ?: base, nonce),
+            googleNonceClaim(googleNonceOrigin(bound) ?: bound, nonce),
         )
     }
 
@@ -214,7 +216,7 @@ fun Route.oauthRoutes(config: ServerConfig, accounts: Accounts, store: OAuthStor
             val user = try {
                 // The browser's language for the welcome email, should this make a new account.
                 accounts.providerUser(
-                    accounts.verifyGoogle(form["credential"].orEmpty(), params[GoogleConsent.NONCE_PARAM], call.publicBaseUrl(config)),
+                    accounts.verifyGoogle(form["credential"].orEmpty(), params[GoogleConsent.NONCE_PARAM], config.publicUrl.orEmpty()),
                     call.request.headers["Accept-Language"],
                 )
             } catch (e: ApiException) {

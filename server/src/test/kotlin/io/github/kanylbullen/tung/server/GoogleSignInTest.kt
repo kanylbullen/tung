@@ -178,7 +178,7 @@ class GoogleSignInTest {
     private fun googleTest(clientIds: List<String> = listOf(CLIENT_ID, OTHER_CLIENT_ID), block: suspend ApplicationTestBuilder.() -> Unit) =
         testApplication {
             environment { config = MapApplicationConfig() }
-            application { module(TestDatabase.config().copy(googleClientIds = clientIds, googleJwksUrl = google.jwksUrl)) }
+            application { module(TestDatabase.config().copy(googleClientIds = clientIds, googleJwksUrl = google.jwksUrl, publicUrl = TEST_ORIGIN)) }
             block()
         }
 
@@ -297,7 +297,7 @@ class GoogleSignInTest {
         val admin = uniqueEmail()
         environment { config = MapApplicationConfig() }
         application {
-            module(TestDatabase.config().copy(googleClientIds = listOf(CLIENT_ID), googleJwksUrl = google.jwksUrl, adminEmails = setOf(admin)))
+            module(TestDatabase.config().copy(googleClientIds = listOf(CLIENT_ID), googleJwksUrl = google.jwksUrl, publicUrl = TEST_ORIGIN, adminEmails = setOf(admin)))
         }
         val squatter = client.register(admin, "the squatter's password")
         assertFalse(me(squatter)["is_admin"]!!.jsonPrimitive.boolean)
@@ -570,5 +570,34 @@ class GoogleSignInTest {
         // The address the client typed is the public one: signs in. The request's own host (localhost) does not count.
         assertEquals(HttpStatusCode.OK, client.googleSignIn(origin = "https://tung.example.org") { google.token(claim = it) }.status)
         assertEquals("invalid_google_token", client.googleSignIn { google.token(claim = it) }.errorCode())
+    }
+
+    @Test
+    fun aForgedHostOrForwardedHostCannotChooseTheAddressTheTokenIsBoundTo() = testApplication {
+        environment { config = MapApplicationConfig() }
+        application {
+            module(TestDatabase.config().copy(googleClientIds = listOf(CLIENT_ID), googleJwksUrl = google.jwksUrl, publicUrl = "https://tung.example.org", trustProxy = true))
+        }
+        // The relay of issue #155: a nonce fetched from this server, a token made for the relay's own address.
+        for (forged in listOf(HttpHeaders.Host, "X-Forwarded-Host")) {
+            val nonce = client.post("/api/v1/auth/google/nonce").json()["nonce"]!!.str
+            val token = google.token(claim = googleNonceClaim("https://evil.example", nonce))
+            val replay = client.post("/api/v1/auth/google") {
+                header(forged, "evil.example")
+                jsonBody(buildJsonObject { put("id_token", token); put("nonce", nonce) }.toString())
+            }
+            assertEquals(HttpStatusCode.Unauthorized, replay.status, forged)
+            assertEquals("invalid_google_token", replay.errorCode(), forged)
+        }
+    }
+
+    @Test
+    fun withoutAPublicUrlGoogleIsOffBecauseTheAddressWouldComeFromTheRequest() = testApplication {
+        environment { config = MapApplicationConfig() }
+        application { module(TestDatabase.config().copy(googleClientIds = listOf(CLIENT_ID), googleJwksUrl = google.jwksUrl)) }
+        assertEquals(JsonNull, client.get("/api/v1/auth/methods").json()["google"])
+        assertEquals("not_configured", client.post("/api/v1/auth/google/nonce").errorCode())
+        val oauth = OAuthDriver(this)
+        assertFalse("g_id_onload" in oauth.http.get(oauth.authorizeUrl(oauth.registerClient(), Pkce())).bodyAsText())
     }
 }

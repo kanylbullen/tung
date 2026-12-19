@@ -31,6 +31,8 @@ fun googleNonceOrigin(url: String): String? {
     val match = ORIGIN.find(url.trim()) ?: return null
     val scheme = match.groupValues[1].lowercase()
     val authority = match.groupValues[2].lowercase()
+    // Only for a checked address (checkServerUrl) or the server's own: refuse what could read as another host.
+    if ('\\' in authority || url.trim().drop(match.value.length).startsWith("@")) return null
     val defaultPort = if (scheme == "https") ":443" else ":80"
     return "$scheme://${authority.removeSuffix(defaultPort)}"
 }

@@ -42,6 +42,7 @@ class AppleSignInTest {
                 module(
                     TestDatabase.config().copy(
                         googleClientIds = listOf(CLIENT_ID),
+                        publicUrl = TEST_ORIGIN,
                         googleJwksUrl = keys.jwksUrl,
                         appleClientIds = appleIds,
                         appleJwksUrl = keys.jwksUrl,

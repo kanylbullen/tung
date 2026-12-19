@@ -2579,7 +2579,7 @@ from the checkout.
   the typed server's `scheme://host[:port]` and the nonce, `googleNonceOrigin`)
   and sends the nonce with the token, and `Accounts.verifyGoogle` requires the
   token's `nonce` claim to be the claim for the server's own `publicBaseUrl`
-  (`TUNG_PUBLIC_URL`, else the request's host) and the nonce unused. So a
+  (the configured `TUNG_PUBLIC_URL`, never the request's Host or X-Forwarded-Host, which a relay controls) and the nonce unused. **Without `TUNG_PUBLIC_URL` Sign in with Google is off** (a startup warning). So a
   server the user was tricked into typing, which can fetch a nonce here and
   pass it on, still gets a token for *its* address, which this server refuses.
   Both `/auth/google` and the consent page's `/oauth/google` (the nonce rides in
