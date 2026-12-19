@@ -87,7 +87,7 @@ class ServerUrlTest {
     fun localHosts() {
         listOf("localhost", "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.1.1", "[::1]", "fd00::1", "fe80::1")
             .forEach { assertTrue(isLocalHost(it), it) }
-        listOf("172.15.0.1", "172.32.0.1", "192.169.0.1", "8.8.8.8", "example.org", "2001:db8::1", "256.1.1.1", "1.2.3")
+        listOf("172.15.0.1", "172.32.0.1", "192.169.0.1", "8.8.8.8", "example.org", "2001:db8::1", "256.1.1.1", "1.2.3", "foo.localhost", "a.b.localhost")
             .forEach { assertFalse(isLocalHost(it), it) }
     }
 }

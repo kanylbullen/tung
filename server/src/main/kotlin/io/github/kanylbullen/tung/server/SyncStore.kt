@@ -17,6 +17,7 @@ import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.SQLException
 import java.sql.Types
+import org.slf4j.LoggerFactory
 
 /**
  * `POST /api/v1/sync`: row-level sync of the eight training-data tables.
@@ -45,13 +46,18 @@ import java.sql.Types
  * user's copy, and takes its name and kind from the catalogue, only
  * `rest_seconds` from the client, as `PATCH /exercises/{id}` does.
  */
-class SyncStore(private val db: Db, catalogue: List<CoreExercise>) {
+class SyncStore(
+    private val db: Db,
+    catalogue: List<CoreExercise>,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
 
     private val catalogue: Map<String, CoreExercise> = catalogue.associateBy { catalogExerciseId(it.key) }
+    private val log = LoggerFactory.getLogger(SyncStore::class.java)
 
     suspend fun sync(userId: String, request: SyncRequest): SyncResponse {
         validateSync(request.cursor, request.changes, catalogue.keys)
-        val changes = request.changes.copy(exercises = request.changes.exercises.map(::asCatalogueCopy))
+        val changes = clampFutureStamps(request.changes, clock()).let { it.copy(exercises = it.exercises.map(::asCatalogueCopy)) }
         return try {
             db.tx {
                 lockUser(userId)
@@ -68,7 +74,8 @@ class SyncStore(private val db: Db, catalogue: List<CoreExercise>) {
         } catch (e: SQLException) {
             // The deferred foreign keys, checked at commit: only reachable if checkParents missed a case.
             if (generateSequence<Throwable>(e) { it.cause }.any { it is SQLException && it.sqlState == FOREIGN_KEY_VIOLATION }) {
-                throw conflict("missing_parent", "A row refers to a parent that does not exist: ${e.message}")
+                log.warn("Sync commit failed on a foreign key: {}", e.message)
+                throw conflict("missing_parent", "A row refers to a parent that does not exist. Nothing was written.")
             }
             throw e
         }

@@ -176,3 +176,34 @@ class Checks {
         if (result is Validation.Invalid) reasons += result.reasons
     }
 }
+
+/**
+ * How far ahead of the server's clock a pushed `updated_at` or `deleted_at`
+ * may be. A row stamped later could never be changed again, since every write
+ * needs a strictly newer stamp.
+ */
+const val MAX_CLOCK_AHEAD_MILLIS = 24L * 60 * 60 * 1000
+
+/**
+ * Pulls every `updated_at` and `deleted_at` that is more than
+ * [MAX_CLOCK_AHEAD_MILLIS] ahead of [nowMillis] back to that limit. Clamped
+ * rather than rejected: a 400 is terminal for the client's sync loop, so a
+ * device that once had a wrong clock would be stuck for ever. The client
+ * clears its dirty flag for what it pushed and a later pull brings the
+ * clamped row back, which is older than its own and so is ignored there.
+ */
+fun clampFutureStamps(changes: SyncChanges, nowMillis: Long): SyncChanges {
+    val latest = nowMillis + MAX_CLOCK_AHEAD_MILLIS
+    fun Long.cap() = if (this > latest) latest else this
+    fun Long?.capOrNull() = this?.cap()
+    return changes.copy(
+        exercises = changes.exercises.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        workouts = changes.workouts.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        workoutExercises = changes.workoutExercises.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        sets = changes.sets.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        routines = changes.routines.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        routineExercises = changes.routineExercises.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        programs = changes.programs.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+        programDays = changes.programDays.map { it.copy(updatedAt = it.updatedAt.cap(), deletedAt = it.deletedAt.capOrNull()) },
+    )
+}

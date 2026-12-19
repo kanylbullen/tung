@@ -256,6 +256,20 @@ class SyncTest {
     }
 
     @Test
+    fun aFarFutureUpdatedAtIsClampedNotRejected() = tungTest {
+        val token = client.register()
+        val graph = Graph()
+        val farAhead = System.currentTimeMillis() + 2 * MAX_CLOCK_AHEAD_MILLIS
+        val response = client.synced(token, 0, SyncChanges(workouts = listOf(graph.workout.copy(updatedAt = farAhead))))
+        val stored = response.changes.workouts.single { it.id == graph.workout.id }
+        assertTrue(stored.updatedAt < farAhead, "stored ${stored.updatedAt}")
+        assertTrue(stored.updatedAt <= System.currentTimeMillis() + MAX_CLOCK_AHEAD_MILLIS, "stored ${stored.updatedAt}")
+        // The row can still be changed by a later, ordinary edit.
+        val edited = client.synced(token, 0, SyncChanges(workouts = listOf(graph.workout.copy(note = "Edited", updatedAt = stored.updatedAt + 1))))
+        assertEquals("Edited", edited.changes.workouts.single { it.id == graph.workout.id }.note)
+    }
+
+    @Test
     fun aChildWithoutItsParentIsRejectedAndNothingIsWritten() = tungTest {
         val token = client.register()
         val graph = Graph()
@@ -263,6 +277,7 @@ class SyncTest {
         val response = client.sync(token, 0, graph.changes.copy(sets = graph.sets + orphan))
         assertEquals(HttpStatusCode.Conflict, response.status, response.bodyAsText())
         assertEquals("missing_parent", response.errorCode())
+        assertTrue("violates" !in response.bodyAsText() && "constraint" !in response.bodyAsText(), response.bodyAsText())
         assertTrue(orphan.id in response.bodyAsText() && orphan.workoutExerciseId!! in response.bodyAsText(), response.bodyAsText())
         assertTrue(client.synced(token, 0).changes.isEmpty(), "the whole request was rolled back")
 

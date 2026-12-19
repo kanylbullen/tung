@@ -114,7 +114,7 @@ private fun isIpv6Literal(text: String): Boolean {
 /** `localhost`, or a loopback, link-local or private IP literal (IPv6 in brackets or not). */
 fun isLocalHost(host: String): Boolean {
     val h = host.lowercase().removePrefix("[").removeSuffix("]")
-    if (h == "localhost" || h.endsWith(".localhost")) return true
+    if (h == "localhost") return true
     ipv4(h)?.let { (a, b) ->
         return a == 127 || a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254)
     }
