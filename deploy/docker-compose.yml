@@ -25,6 +25,9 @@ services:
       DATABASE_USER: ${POSTGRES_USER:-tung}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       TUNG_PUBLIC_URL: ${TUNG_PUBLIC_URL:-}
+      # Optional visit counting on the site's plain pages with your own tracker (Tianji); both or neither.
+      TUNG_ANALYTICS_SCRIPT_URL: ${TUNG_ANALYTICS_SCRIPT_URL:-}
+      TUNG_ANALYTICS_WEBSITE_ID: ${TUNG_ANALYTICS_WEBSITE_ID:-}
       TUNG_TRUST_PROXY: ${TUNG_TRUST_PROXY:-false}
       # Optional FCM push key (path inside the container, or inline JSON); empty = FCM off. See server/README.md, "Push".
       TUNG_FCM_SERVICE_ACCOUNT_JSON: ${TUNG_FCM_SERVICE_ACCOUNT_JSON:-}

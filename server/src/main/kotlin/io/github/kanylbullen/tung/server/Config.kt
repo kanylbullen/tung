@@ -108,6 +108,12 @@ data class ServerConfig(
      * through Resend); null sends none. Tests hand in their own.
      */
     val mailer: Mailer? = null,
+    /**
+     * `TUNG_ANALYTICS_SCRIPT_URL` with `TUNG_ANALYTICS_WEBSITE_ID`: visit
+     * counting on the site's plain pages with the operator's own tracker
+     * (Tianji or a compatible one). Null, the default, loads nothing.
+     */
+    val analytics: AnalyticsConfig? = null,
 ) {
     init {
         if (clientIpHeader != null) {
@@ -176,6 +182,7 @@ data class ServerConfig(
             }
             return ServerConfig(
                 databaseUrl = url,
+                analytics = AnalyticsConfig.of(value("TUNG_ANALYTICS_SCRIPT_URL"), value("TUNG_ANALYTICS_WEBSITE_ID")),
                 mailer = resendKey?.let { ResendMailer(it, checkNotNull(mailFrom)) },
                 databaseUser = value("DATABASE_USER"),
                 databasePassword = env["DATABASE_PASSWORD"],

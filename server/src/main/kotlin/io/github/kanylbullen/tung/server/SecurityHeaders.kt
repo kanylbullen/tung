@@ -85,6 +85,17 @@ internal const val SITE_CSP =
         LOCKED
 
 /**
+ * [SITE_CSP] for a server with visit counting on: the tracker's origin may be
+ * loaded and reported to. Only [SITE_PAGE_FILES] set it; the email links'
+ * pages, whose addresses carry a token, never load the tracker.
+ */
+internal fun siteCsp(analytics: AnalyticsConfig?): String =
+    if (analytics == null) SITE_CSP
+    else SITE_CSP
+        .replace("script-src 'self'", "script-src 'self' ${analytics.origin}")
+        .replace("connect-src 'self'", "connect-src 'self' ${analytics.origin}")
+
+/**
  * Swagger UI at `/docs`: Ktor's page loads `swagger-ui-dist` 5.17.12 from
  * unpkg and starts it with an inline script, which it writes itself. The
  * version is pinned in the plugin, so the policy names that path only; a
