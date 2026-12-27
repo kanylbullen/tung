@@ -4,6 +4,13 @@ Lasting decisions about how the project is built and run, newest first. Say
 what was decided and why, in a few lines. Product and architecture choices
 made earlier are recorded in `architecture.md` and `manual/`.
 
+## 2026-12-27: End-to-end encryption without MCP
+
+Optional encryption of training data is turned on per account, with a generated
+recovery key. Encrypted accounts have no MCP, training-data API or server
+export; a local MCP bridge is not built until someone misses it. This replaces
+"Private mode" in `architecture.md`. The plan is `e2ee-plan.md`.
+
 ## 2026-12-27: One shared context for every coding agent
 
 Claude Code, Antigravity and OpenCode are all used on this repository.

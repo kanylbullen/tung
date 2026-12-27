@@ -4,6 +4,11 @@ Status: planned, nothing built. Written 2026-12-27 to be built in six pull
 requests. Delete this file when the last one is merged; the lasting rules then
 live in `docs/manual/` and `docs/decisions.md`.
 
+This replaces "Private mode" in `docs/architecture.md` (decided 2026-10-20):
+there is no local MCP, no passphrase or passkey, encryption is turned on for an
+existing account rather than chosen at sign-up, parent references are inside
+the ciphertext, and encrypted rows get their own table.
+
 Read `AGENTS.md` and `docs/manual/` (`sync.md`, `server.md`, `web.md`,
 `watches.md`, `traps.md`) before starting a stage. Every stage needs a
 security review with the strongest model.
@@ -47,9 +52,11 @@ Proposal: the web app gets its own origin before encryption ships on the web
   encrypted with AES-256-GCM and a new random 96-bit nonce.
 - The server stores a `key_id` and an encrypted check value, so a new device
   can tell that the entered key is right.
-- Storage: Android Keystore, Apple Keychain (this device only), and in the
-  browser a non-exportable key in IndexedDB. Signing out forgets the key, and
-  so does a device whose token the server rejects (401).
+- Storage: phones and watches keep the recovery key itself, so they can hand
+  it to a watch (Android: encrypted with a Keystore key; Apple: Keychain, this
+  device only). The browser keeps only the derived key, non-exportable, in
+  IndexedDB. Signing out forgets it, and so does a device whose token the
+  server rejects (401).
 
 ### Getting the key to a new device
 
@@ -61,18 +68,37 @@ Proposal: the web app gets its own origin before encryption ships on the web
 | Apple Watch | WatchConnectivity from the iPhone (does not exist yet, must be built) |
 | Wear OS without a paired phone | Not supported with encryption in the first version |
 
-A lost key means the server's data cannot be recovered. A device that still has
-the log can turn encryption off, or start over with a new key.
+### Losing the recovery key
+
+- **A signed-in device still has the key:** it can turn encryption off, or
+  change to a new key. Nothing is lost.
+- **No device has the key:** the server's rows cannot be read again. A device
+  that still has a local log can **reset** the account: after confirming with a
+  sign-in session and the account's email, as account deletion does, the server
+  deletes the encrypted rows and the device uploads its log, plaintext or under
+  a new key. Rows that only the server had are lost, and the app says so.
+
+A device without the key never writes to an encrypted account except through
+that reset.
 
 A lost device: "Sign out other devices" stops it syncing, but what it already
-has stays on it. If the key may have leaked, turn encryption off and on again,
-which makes a new key.
+has stays on it. If the key may have leaked, change it: a device with the key
+runs `migrating` again, from the old `key_id` to a new one, so the server never
+sees plaintext.
 
 ## Wire format and sync
 
-Encryption is a wrapper around core's `SyncTransport`
-(`core/.../core/sync/SyncLoop.kt`). `SyncLoop`, Room and the web's IndexedDB
-do not change.
+Encryption itself is a wrapper around core's `SyncTransport`
+(`core/.../core/sync/SyncLoop.kt`), so Room and the web's IndexedDB do not
+change. `SyncLoop` and the clients' UI do:
+
+- Today every 403 except `email_not_verified` becomes `SyncFailure.REJECTED`.
+  `e2ee_required` and `e2ee_wrong_key` need their own `SyncFailure` values, and
+  each client has to ask for the key when it sees them.
+- `SyncLoop` turns any exception from the transport into "unreachable" and
+  retries. A row that fails to decrypt or validate needs its own failure: the
+  whole response is rejected and the cursor is not stored, so no row is skipped
+  for good.
 
 - Each row class in `SyncProtocol.kt` gets an optional `enc` field. An
   encrypted row sends only `id`, `updated_at`, `deleted_at` and `enc`; the
@@ -88,15 +114,24 @@ do not change.
   key change).
 - Newer `updated_at` still wins, per row. `SyncPlanner` still orders parents
   first, on the plaintext rows before they are encrypted.
-- The client validates rows after decrypting, with core's rules, and keeps its
-  own parent checks.
-- "At most one active program" moves to the client for encrypted accounts, as
-  an ordinary command.
+- The client validates rows after decrypting and keeps its own parent checks.
+  The row rules are in `server/.../SyncValidation.kt` today (core only
+  validates commands), so stage 1 moves them to core for the server and every
+  client to share.
+- The server answers with every changed row in one response, as `SyncStore`
+  does today. It must stay that way for encrypted accounts: `SyncStore.apply`
+  skips a row whose parent is missing and the cursor moves past it, and the
+  server cannot order rows by parents it cannot see. Paging would need the
+  client to buffer orphans first.
+- "At most one active program" becomes a merge rule in core, run after a
+  response is applied, not a command (a command only runs where the user taps,
+  so two programs activated offline would both stay active). Of the live active
+  programs the newest `updated_at` wins, a tie goes to the lowest id; the others
+  get `is_active = false`, `updated_at + 1` and dirty. Every device computes the
+  same rows. Test that two devices converge.
 
 To test in stage 1: a full chunk of `SYNC_MAX_ROWS` encrypted rows fits the
-server's `SYNC_MAX_BODY_BYTES` (8 MiB), or the planner also chunks by size;
-and a pull split over several responses never loses a child row that arrives
-before its parent.
+server's `SYNC_MAX_BODY_BYTES` (8 MiB), or the planner also chunks by size.
 
 ## Server
 
@@ -108,8 +143,11 @@ before its parent.
 - A size limit per `enc` value and a storage quota per account, since the
   server can no longer validate content.
 - `403 e2ee_enabled` from MCP, `/api/v1/commands`, the REST routes for
-  training data and `/api/v1/export`. Existing API and MCP tokens and OAuth
-  grants are revoked when encryption is turned on.
+  training data and `/api/v1/export`.
+- When encryption is turned on, API and `mcp:` tokens and OAuth grants are
+  revoked, and no new ones can be made. They share `api_tokens` with the app's
+  logins: keep every `session` and `watch` token, or the migrating device is
+  signed out and forgets the key it just made.
 - Every new route goes in `openapi.yaml` and gets a body limit.
 - The id of a copied catalogue exercise is derived from its name, so the server
   can guess which exercises got their own rest time. Accepted.
@@ -155,12 +193,12 @@ Nothing is visible to users before stage 3. UI strings are English and Swedish.
 
 | PR | Content | Needs |
 | --- | --- | --- |
-| 1 | Crypto and protocol in `core`, test vectors, builds for every target, the two tests above | |
-| 2 | Server: table, account states, turn on and off, refusals for MCP, API and export | 1 |
+| 1 | Crypto, protocol, row validation and the active-program rule in `core`, the new sync failures, test vectors, builds for every target, the tests above | |
+| 2 | Server: table, account states, turn on and off, change key, reset, refusals for MCP, API and export | 1 |
 | 3 | Android: turn on and off, key entry and storage, Wear through the phone | 2 |
 | 4 | Web, on an origin separate from the landing page | 2 |
 | 5 | iPhone and Apple Watch | 2 |
-| 6 | Privacy page, threat model, manual, `docs/decisions.md` | 3 to 5 |
+| 6 | Privacy page, threat model, manual, `docs/architecture.md` | 3 to 5 |
 
 For the crypto, the proposal is
 [cryptography-kotlin](https://github.com/whyoleg/cryptography-kotlin)
