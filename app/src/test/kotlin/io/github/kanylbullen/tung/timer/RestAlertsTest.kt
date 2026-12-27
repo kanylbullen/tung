@@ -41,28 +41,31 @@ class RestAlertsTest {
     )
 
     @Test
-    fun theAlarmVibratesAndPostsRestOverThatOpensTheWorkout() {
+    fun theAlarmPostsRestOverThatVibratesAndOpensTheWorkout() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         restOver("w-1", endsAt = 1_000L)
 
-        assertTrue(vibrator.isVibrating)
-        assertTrue(vibrator.pattern.isNotEmpty())
+        // The channel's vibration is the buzz; the app adds none of its own.
+        assertTrue(!vibrator.isVibrating)
+        val channel = app.getSystemService(NotificationManager::class.java).getNotificationChannel(RestAlerts.CHANNEL_ID)
+        assertTrue(channel.shouldVibrate())
         val posted = notifications.allNotifications
         assertEquals(1, posted.size)
         val notification = posted.single()
         assertEquals(app.getString(R.string.rest_over), notification.extras.getString(NotificationCompat.EXTRA_TITLE))
         assertEquals(RestAlerts.CHANNEL_ID, notification.channelId)
-        assertNotNull(app.getSystemService(NotificationManager::class.java).getNotificationChannel(RestAlerts.CHANNEL_ID))
+        assertNotNull(channel)
 
         val open = shadowOf(notification.contentIntent).savedIntent
         assertEquals(MainActivity::class.java.name, open.component?.className)
         assertEquals("w-1", open.getStringExtra(MainActivity.EXTRA_OPEN_WORKOUT))
     }
 
-    /** #280: a vibration without an alarm's usage is dropped by Android 13+ while the app is in the background. */
+    /** The app's own buzz, for when no notification is posted. #280: a vibration without an alarm's usage is dropped by Android 13+ while the app is in the background. */
     @Test
     @Config(sdk = [34])
     fun theBuzzIsAnAlarmSoItReachesTheWristInTheBackground() {
+        notifications.setNotificationsEnabled(false)
         restOver("w-5", endsAt = 5_000L)
 
         val attributes = vibrator.vibrationAttributesFromLastVibration as VibrationAttributes
@@ -72,6 +75,7 @@ class RestAlertsTest {
     @Test
     @Config(sdk = [32])
     fun belowAndroid13TheBuzzIsAnAlarmToo() {
+        notifications.setNotificationsEnabled(false)
         restOver("w-6", endsAt = 6_000L)
 
         // Android 12 turns the AudioAttributes into VibrationAttributes before the vibrator sees them.

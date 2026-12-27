@@ -119,10 +119,14 @@ and removes at once when it has none.
 (`SCHEDULE_EXACT_ALARM`) is granted, else `setAndAllowWhileIdle`, which may be
 late in the background. `USE_EXACT_ALARM` is not used: Play reserves it for
 alarm-clock, timer and calendar apps. `RestTimerReceiver` gets the broadcast
-and calls `RestAlerts.restOver`: vibrate (`VibratorManager` on 31+, `Vibrator`
-below) **as an alarm** (`USAGE_ALARM`, issue #280: Android 13+ drops a
-background app's vibration of any other usage, so it buzzed only on screen), and post "Rest over" on channel `rest_timer` only when no activity is
-started (`TungHost.isInForeground`). With the workout on screen the countdown
+and calls `RestAlerts.restOver`: with no activity started (`TungHost.isInForeground`)
+and notifications allowed it posts "Rest over" on channel `rest_timer_alert`, **whose own
+vibration is the buzz** (the system's path for a notification; the old channel `rest_timer`
+had vibration off and the app buzzed itself, which Android dropped for a background
+app on some phones, issue #215, and is deleted on first use); otherwise (on screen, or no
+notification) the app vibrates itself (`VibratorManager` on 31+, `Vibrator` below) **as an alarm**
+(`USAGE_ALARM`, issue #280: Android 13+ drops a background app's vibration of any other
+usage). The notification is posted only when no activity is started (`TungHost.isInForeground`). With the workout on screen the countdown
 reaching zero calls the same function, so the alert is on time even with an
 inexact alarm; it alerts once per `endsAt`. Tapping the notification opens
 `TungHost.openWorkoutIntent`: on the phone `MainActivity` with `EXTRA_OPEN_WORKOUT`, which `TungAppRoot` navigates to. No
