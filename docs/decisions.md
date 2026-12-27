@@ -9,7 +9,9 @@ made earlier are recorded in `architecture.md` and `manual/`.
 Optional encryption of training data is turned on per account, with a generated
 recovery key. Encrypted accounts have no MCP, training-data API or server
 export; a local MCP bridge is not built until someone misses it. This replaces
-"Private mode" in `architecture.md`. The plan is `e2ee-plan.md`.
+"Private mode" in `architecture.md`. The plan is `e2ee-plan.md`; it is built as
+six concentrated pull requests, each reviewed by an independent model with a
+security review for crypto, server and keys.
 
 ## 2026-12-27: One shared context for every coding agent
 

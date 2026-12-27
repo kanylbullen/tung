@@ -1,8 +1,8 @@
 # Optional end-to-end encryption: implementation plan
 
-Status: planned, nothing built. Written 2026-12-27 to be built in six pull
-requests. Delete this file when the last one is merged; the lasting rules then
-live in `docs/manual/` and `docs/decisions.md`.
+Status: planned, nothing built. Written 2026-12-27 to be built in six
+concentrated pull requests. Delete this file when the last one is merged; the
+lasting rules then live in `docs/manual/` and `docs/decisions.md`.
 
 This replaces "Private mode" in `docs/architecture.md` (decided 2026-10-20):
 there is no local MCP, no passphrase or passkey, encryption is turned on for an
@@ -10,8 +10,9 @@ existing account rather than chosen at sign-up, parent references are inside
 the ciphertext, and encrypted rows get their own table.
 
 Read `AGENTS.md` and `docs/manual/` (`sync.md`, `server.md`, `web.md`,
-`watches.md`, `traps.md`) before starting a stage. Every stage needs a
-security review with the strongest model.
+`watches.md`, `traps.md`) before starting a stage. Every stage is its own
+concentrated pull request and is reviewed by an independent model, with a
+security review with the strongest model for crypto, server and keys.
 
 ## Goal
 
@@ -87,6 +88,37 @@ A lost device: "Sign out other devices" stops it syncing, but what it already
 has stays on it. If the key may have leaked, change it: a device with the key
 runs `migrating` again, from the old `key_id` to a new one, so the server never
 sees plaintext.
+
+## Stage 1 spec
+
+These are fixed in stage 1, with test vectors in `core`:
+
+- Recovery key: 16 bytes from the platform CSPRNG, encoded as Crockford Base32
+  (uppercase, no padding, big-endian 5-bit groups; the last character carries
+  3 bits), 26 characters plus one check character: the first 5 bits of
+  `SHA-256("tung-e2ee-check-v1" || key bytes)` in the same alphabet. Typed
+  input ignores case, spaces and hyphens, and maps `O` to `0` and `I`/`L` to
+  `1`.
+- Derived key: HKDF-SHA256 with salt `tung-e2ee-v1` and info `row-key`, 32
+  bytes, for AES-256-GCM.
+- `key_id`: base64url without padding of the first 16 bytes of
+  `SHA-256("tung-e2ee-key-id-v1" || key bytes)`. The encrypted check value is
+  AES-256-GCM of `tung-e2ee-check-v1` under the derived key with a random
+  96-bit nonce; `/me` and login carry `key_id` and the nonce and ciphertext.
+- `enc`: base64url without padding of `version (1 byte) || nonce (12 bytes) ||
+  ciphertext with tag`. The format version is 1.
+- AAD: `version || key_id || user_id || table_name || id || updated_at ||
+  deleted_at`. Variable-length UTF-8 fields are prefixed with a 2-byte
+  big-endian length; `updated_at` is 8-byte big-endian; `deleted_at` is a 0/1
+  byte followed by 8 bytes when non-null. The same bytes on every platform.
+- Plaintext: the row's content fields only (everything except `id`,
+  `updated_at` and `deleted_at`, which are outer and bound by the AAD),
+  serialized with `SyncJson`'s settings (`encodeDefaults`, `explicitNulls`,
+  snake_case); a tombstone is an empty payload.
+- Keys are bound to `(serverUrl, userId)` like `DataOwner` and removed on
+  sign-out, 401, account switch/"Delete them", wipe and reset. During a key
+  change the old key stays under a pending entry until the change completes or
+  is cancelled.
 
 ## Wire format and sync
 
