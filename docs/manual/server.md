@@ -136,6 +136,15 @@ from the checkout.
   goes into `APP_CSP` in the same change, or it is blocked. Swagger UI's
   unpkg path is pinned in `DOCS_CSP`; the test fails when a Ktor upgrade
   moves it.
+- **Visit counting** (`Analytics.kt`, off unless `TUNG_ANALYTICS_SCRIPT_URL`
+  and `TUNG_ANALYTICS_WEBSITE_ID` are set): only the landing page loads the
+  operator's tracker, with `siteCsp`; never another page, above all not
+  `/app/` (token and AI key). Text that depends on it is in
+  `<!-- counted:begin/end -->` and `<!-- uncounted:begin/end -->` blocks.
+  `AnalyticsTest`. **This does not isolate the web app:** `/` and `/app/`
+  share an origin, so the tracker's script can read the app's token and AI
+  key in a browser that has used it. Only point it at a tracker trusted as
+  much as the server itself.
 - **Tokens:** `tung_` + 32 random bytes, SHA-256 in `api_tokens`; sessions
   are tokens named `session`. A `read` token gets 403 on anything but GET.
   `api_tokens.expires_at` (V5) is null except on OAuth tokens; `authenticate`

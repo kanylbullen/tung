@@ -6,6 +6,9 @@ import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.application.ApplicationCall
 import io.github.kanylbullen.tung.server.ResetOutcome
 import io.github.kanylbullen.tung.server.AUTH_RATE_LIMIT
+import io.github.kanylbullen.tung.server.AnalyticsConfig
+import io.github.kanylbullen.tung.server.CSP_HEADER
+import io.github.kanylbullen.tung.server.siteCsp
 import io.github.kanylbullen.tung.server.Accounts
 import io.github.kanylbullen.tung.server.PUBLIC_MAX_BODY_BYTES
 import io.github.kanylbullen.tung.server.SITE_PAGE_FILES
@@ -40,7 +43,10 @@ private object SiteRoutes
 fun Route.siteRoutes(config: ServerConfig, accounts: Accounts? = null) {
     // The page itself by a route of its own: a static tree at "/" would also
     // claim every unknown API path and turn its 404 into another answer.
-    for ((path, file) in SITE_PAGE_FILES) page(path, file)
+    for ((path, file) in SITE_PAGE_FILES) {
+        // Visits are counted on the landing page alone; the others only say so.
+        page(path, file, counted = config.analytics != null, tracker = config.analytics.takeIf { path == "/" })
+    }
     // The link in a confirmation email. Opening it (a GET, which mail scanners do by themselves) only shows a
     // button; pressing it (the POST) confirms, so only a person at the inbox can.
     if (accounts != null) {
@@ -156,11 +162,23 @@ internal fun keepBlocks(html: String, keep: String, drop: String): String {
 private fun sitePage(file: String): String? =
     SiteRoutes::class.java.getResource("/site/$file")?.readText()?.replace("@assets@", assetVersion)
 
+/**
+ * [html] as this server serves it: the `counted` blocks on a server that
+ * counts visits, else the `uncounted` ones, so a page never says there is no
+ * counting on a server that counts, or the reverse; and [tracker]'s script on
+ * the page that is counted.
+ */
+private fun withAnalytics(html: String, counted: Boolean, tracker: AnalyticsConfig?): String {
+    val text = if (counted) keepBlocks(html, "counted", "uncounted") else keepBlocks(html, "uncounted", "counted")
+    return if (tracker == null) text else text.replace("</head>", "  ${tracker.scriptTag}\n</head>")
+}
+
 /** One page of the site at [path], read from the classpath's `site/[file]`, with `@assets@` as [assetVersion]. */
-private fun Route.page(path: String, file: String) {
-    val page by lazy { sitePage(file) }
+private fun Route.page(path: String, file: String, counted: Boolean, tracker: AnalyticsConfig?) {
+    val page by lazy { sitePage(file)?.let { withAnalytics(it, counted, tracker) } }
     get(path) {
         val html = page ?: return@get call.respond(HttpStatusCode.NotFound)
+        call.response.header(CSP_HEADER, siteCsp(tracker))
         call.respondText(html, ContentType.Text.Html)
     }
 }

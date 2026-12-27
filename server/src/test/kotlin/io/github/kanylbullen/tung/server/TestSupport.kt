@@ -77,10 +77,11 @@ fun tungTest(
     pushAllowPrivate: Boolean = false,
     tokenRequestsPerMinute: Int = 10_000,
     webDir: java.io.File? = null,
+    analytics: AnalyticsConfig? = null,
     block: suspend ApplicationTestBuilder.() -> Unit,
 ) = testApplication {
     environment { config = MapApplicationConfig() }
-    application { module(TestDatabase.config(authRequestsPerMinute, trustProxy, tokenRequestsPerMinute, clientIpHeader).copy(pushAllowPrivate = pushAllowPrivate, webDir = webDir)) }
+    application { module(TestDatabase.config(authRequestsPerMinute, trustProxy, tokenRequestsPerMinute, clientIpHeader).copy(pushAllowPrivate = pushAllowPrivate, webDir = webDir, analytics = analytics)) }
     block()
 }
 
