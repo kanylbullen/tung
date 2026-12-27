@@ -93,6 +93,16 @@ class RestAlertsTest {
     }
 
     @Test
+    fun withTheChannelsVibrationOffTheAppBuzzesItself() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        restOver("w-7", endsAt = 7_000L)
+        app.getSystemService(NotificationManager::class.java).getNotificationChannel(RestAlerts.CHANNEL_ID).enableVibration(false)
+        restOver("w-8", endsAt = 8_000L)
+
+        assertTrue(vibrator.isVibrating)
+    }
+
+    @Test
     fun theSameRestAlertsOnce() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         restOver("w-3", endsAt = 3_000L)

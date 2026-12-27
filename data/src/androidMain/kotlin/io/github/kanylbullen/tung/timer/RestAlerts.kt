@@ -86,6 +86,10 @@ object RestAlerts {
         val manager = NotificationManagerCompat.from(context)
         if (!allowed || !manager.areNotificationsEnabled()) return false
         ensureChannel(context)
+        // The user can switch the channel, or just its vibration, off in the system's settings: then the
+        // notification is no buzz (or no alert at all), so the app vibrates itself as before.
+        val channel = context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(CHANNEL_ID)
+        if (channel != null && (channel.importance == NotificationManager.IMPORTANCE_NONE || !channel.shouldVibrate())) return false
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -113,8 +117,8 @@ object RestAlerts {
 
     private fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        manager.deleteNotificationChannel(OLD_CHANNEL_ID)
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        manager.deleteNotificationChannel(OLD_CHANNEL_ID)
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.rest_channel_name),
