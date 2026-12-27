@@ -34,6 +34,8 @@ TUNG_PUSH_ALLOW_PRIVATE=false                 # public instance: never POST to i
 TUNG_FCM_SERVICE_ACCOUNT_JSON=                # FCM push; empty = off
 TUNG_APNS_KEY=                                # iPhone push: the .p8 (path or contents), with TUNG_APNS_KEY_ID and TUNG_APNS_TEAM_ID; empty = off
 TUNG_GOOGLE_CLIENT_ID=                        # Sign in with Google: the web client id (server/README.md); empty = off
+TUNG_ANALYTICS_SCRIPT_URL=                    # visit counting on the landing page: the tracker's https URL; empty = off
+TUNG_ANALYTICS_WEBSITE_ID=                    # the site's id in that tracker; set both or neither
 ```
 
 `server/README.md` lists every variable.
