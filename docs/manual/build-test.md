@@ -121,6 +121,11 @@ The exact branch protection (no reviews required, admins may bypass, so
   check stays pending. Merge with `--admin` then, or take `ios` out of
   `CI passed`'s `needs` on purpose.
 
+- **Agent context** (in the "Fleet PR selection" job):
+  `scripts/check-agent-context.sh` fails when `AGENTS.md` is over 24,000 bytes,
+  `CLAUDE.md` no longer imports it, the skill copies differ or a manual file is
+  missing from its table.
+
 ## Flow tests
 
 `app/src/test/kotlin/io/github/kanylbullen/tung/flows/` drives the real

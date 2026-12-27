@@ -5,6 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ "${1:-}" = "--sync" ]; then
+  # Never delete a skill that exists only in the copy.
+  for f in $(cd .claude/skills 2>/dev/null && find . -type f); do
+    [ -e ".agents/skills/$f" ] || { echo "agent context: move .claude/skills/${f#./} to .agents/skills/ first" >&2; exit 1; }
+  done
   rm -rf .claude/skills
   mkdir -p .claude
   cp -R .agents/skills .claude/skills

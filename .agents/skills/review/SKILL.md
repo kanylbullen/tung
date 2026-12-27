@@ -19,6 +19,7 @@ description: Review a pull request before it is merged, and pick the review and 
    `/security-review`; Antigravity: `/agy-review` if it is set up).
 4. The GitHub Actions fleet reviews open PRs by itself. To run it now:
    `gh workflow run pr-review-fleet.yml -R kanylbullen/tung -f pr=<n> -f force=true`.
-   It never reviews a PR that changes the fleet itself.
+   A scheduled or default run uses the fleet from `main`, so changes a PR
+   makes to the fleet are only tried by dispatching from its branch.
 5. Report the findings with `file:line`, and which review and model ran.
    Do not merge unless the owner has said so.
