@@ -89,6 +89,16 @@ class SyncLoopTest {
         assertEquals(SyncResult.Failed(SyncFailure.EMAIL_NOT_VERIFIED), loop(FakeLocal(), unconfirmed, waiting).syncOnce())
         assertEquals(1, waiting.requests.size)
         assertEquals(SyncFailure.EMAIL_NOT_VERIFIED, unconfirmed.lastFailure)
+
+        val required = FakeSession()
+        assertEquals(SyncResult.Failed(SyncFailure.E2EE_REQUIRED), loop(FakeLocal(), required, Script(SyncReply.Status(403, E2EE_REQUIRED_CODE))).syncOnce())
+        assertEquals(SyncFailure.E2EE_REQUIRED, required.lastFailure)
+        val wrongKey = FakeSession()
+        assertEquals(SyncResult.Failed(SyncFailure.E2EE_WRONG_KEY), loop(FakeLocal(), wrongKey, Script(SyncReply.Status(403, E2EE_WRONG_KEY_CODE))).syncOnce())
+        assertEquals(SyncFailure.E2EE_WRONG_KEY, wrongKey.lastFailure)
+        val migrating = FakeSession()
+        assertEquals(SyncResult.Failed(SyncFailure.E2EE_MIGRATING), loop(FakeLocal(), migrating, Script(SyncReply.Status(403, E2EE_MIGRATING_CODE))).syncOnce())
+        assertEquals(SyncFailure.E2EE_MIGRATING, migrating.lastFailure)
         // Another 403 is a refusal like any.
         assertEquals(SyncResult.Failed(SyncFailure.REJECTED), loop(FakeLocal(), FakeSession(), Script(SyncReply.Status(403, "insufficient_scope"))).syncOnce())
 
@@ -109,6 +119,15 @@ class SyncLoopTest {
         assertTrue(session.signedOut && told)
         assertNull(session.lastSuccess)
         assertEquals(SyncResult.NotSignedIn, loop(FakeLocal(), session, Script()).syncOnce())
+    }
+
+    @Test
+    fun aLocalFailureKeepsTheCursor() = runTest {
+        val session = FakeSession().apply { cursor = 12 }
+        val result = loop(FakeLocal(), session, Script(SyncReply.Failure(SyncFailure.E2EE_INVALID))).syncOnce()
+        assertEquals(SyncResult.Failed(SyncFailure.E2EE_INVALID), result)
+        assertEquals(12L, session.cursor)
+        assertEquals(SyncFailure.E2EE_INVALID, session.lastFailure)
     }
 
     @Test

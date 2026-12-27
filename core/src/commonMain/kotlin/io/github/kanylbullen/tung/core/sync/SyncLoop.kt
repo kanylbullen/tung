@@ -70,6 +70,9 @@ sealed interface SyncReply {
     /** An answer that was not a success, and the API error's `code` when its body had one. */
     data class Status(val code: Int, val error: String? = null) : SyncReply
 
+    /** The transport rejected the response locally (encryption or validation); not retried. */
+    data class Failure(val failure: SyncFailure) : SyncReply
+
     /** A success whose body was not a [SyncResponse]. */
     data object Unreadable : SyncReply
 
@@ -79,6 +82,11 @@ sealed interface SyncReply {
 
 /** The API error code of a sync refused because the account's email is not confirmed yet. */
 const val EMAIL_NOT_VERIFIED_CODE = "email_not_verified"
+
+/** API error codes of an encrypted account: missing key, changed key, and a migration in progress. */
+const val E2EE_REQUIRED_CODE = "e2ee_required"
+const val E2EE_WRONG_KEY_CODE = "e2ee_wrong_key"
+const val E2EE_MIGRATING_CODE = "e2ee_migrating"
 
 /** One `POST /api/v1/sync` with the bearer [token] and [DEVICE_HEADER] = [deviceId]: Ktor on a device, `fetch` in the browser. */
 fun interface SyncTransport {
@@ -164,11 +172,19 @@ class SyncLoop(
             }
             val failure = when (reply) {
                 is SyncReply.Answer -> return reply.response
+                is SyncReply.Failure -> throw SyncFailedException(reply.failure)
                 is SyncReply.Status -> when (reply.code) {
                     401 -> throw SyncFailedException(SyncFailure.SIGNED_OUT)
-                    in 400..499 -> throw SyncFailedException(
-                        if (reply.code == 403 && reply.error == EMAIL_NOT_VERIFIED_CODE) SyncFailure.EMAIL_NOT_VERIFIED else SyncFailure.REJECTED,
+                    403 -> throw SyncFailedException(
+                        when (reply.error) {
+                            EMAIL_NOT_VERIFIED_CODE -> SyncFailure.EMAIL_NOT_VERIFIED
+                            E2EE_REQUIRED_CODE -> SyncFailure.E2EE_REQUIRED
+                            E2EE_WRONG_KEY_CODE -> SyncFailure.E2EE_WRONG_KEY
+                            E2EE_MIGRATING_CODE -> SyncFailure.E2EE_MIGRATING
+                            else -> SyncFailure.REJECTED
+                        },
                     )
+                    in 400..499 -> throw SyncFailedException(SyncFailure.REJECTED)
                     else -> SyncFailure.SERVER
                 }
                 SyncReply.Unreadable -> SyncFailure.SERVER

@@ -701,6 +701,10 @@
     <string name="sync_email">E-post</string>
     <string name="sync_error_credentials">Fel e-post eller lösenord.</string>
     <string name="sync_error_email_not_verified">Inte synkat än: din e-post är inte bekräftad.</string>
+    <string name="sync_error_e2ee_required">Det här kontot är krypterat. Ange återställningsnyckeln för att synka.</string>
+    <string name="sync_error_e2ee_wrong_key">Krypteringsnyckeln har ändrats. Ange den nya återställningsnyckeln för att synka.</string>
+    <string name="sync_error_e2ee_migrating">Krypteringen ändras. Synken försöker igen senare.</string>
+    <string name="sync_error_e2ee_invalid">Den krypterade synkningen kunde inte läsas. Kontrollera att appen och servern är uppdaterade.</string>
     <string name="sync_error_exists">Det finns redan ett konto med den e-posten. Logga in i stället.</string>
     <string name="sync_error_fields">Ange e-post och lösenord.</string>
     <string name="sync_error_google_failed">Google-inloggningen fungerade inte. Försök igen, eller använd e-post och lösenord.</string>

@@ -124,7 +124,8 @@ fun phoneSyncNext(result: SyncResult, phoneWorkoutId: String?, localWorkoutId: S
     val again = when (result) {
         is SyncResult.Success -> phoneWorkoutId != localWorkoutId
         SyncResult.NotSignedIn -> false
-        is SyncResult.Failed -> result.failure == SyncFailure.NETWORK || result.failure == SyncFailure.SERVER
+        is SyncResult.Failed -> result.failure == SyncFailure.NETWORK || result.failure == SyncFailure.SERVER ||
+            result.failure == SyncFailure.E2EE_MIGRATING
     }
     return if (again && attempt + 1 < PHONE_SYNC_ATTEMPTS) PhoneSyncNext.RETRY else PhoneSyncNext.DONE
 }

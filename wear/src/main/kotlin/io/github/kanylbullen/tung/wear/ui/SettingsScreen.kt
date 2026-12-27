@@ -120,6 +120,10 @@ private fun syncLine(ui: AccountUi): String {
                 SyncFailure.SIGNED_OUT -> R.string.sync_error_signed_out
                 SyncFailure.REJECTED -> R.string.sync_error_rejected
                 SyncFailure.EMAIL_NOT_VERIFIED -> R.string.sync_error_email_not_verified
+                SyncFailure.E2EE_REQUIRED -> R.string.sync_error_e2ee_required
+                SyncFailure.E2EE_WRONG_KEY -> R.string.sync_error_e2ee_wrong_key
+                SyncFailure.E2EE_MIGRATING -> R.string.sync_error_e2ee_migrating
+                SyncFailure.E2EE_INVALID -> R.string.sync_error_e2ee_invalid
             },
         )
     }

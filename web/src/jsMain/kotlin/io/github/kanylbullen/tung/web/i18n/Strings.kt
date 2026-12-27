@@ -1233,6 +1233,10 @@ object English : Strings {
         SyncFailure.SIGNED_OUT -> "The server signed you out. Sign in again to keep syncing."
         SyncFailure.REJECTED -> "The server refused the last sync. Check that the app and the server are up to date."
         SyncFailure.EMAIL_NOT_VERIFIED -> "Not synced yet: your email is not confirmed."
+        SyncFailure.E2EE_REQUIRED -> "This account is encrypted. Enter the recovery key to sync."
+        SyncFailure.E2EE_WRONG_KEY -> "The encryption key changed. Enter the new recovery key to sync."
+        SyncFailure.E2EE_MIGRATING -> "Encryption is being changed. Sync tries again later."
+        SyncFailure.E2EE_INVALID -> "The encrypted sync data could not be read. Check that the app and the server are up to date."
     }
     override fun confirmEmail(email: String): String = "Confirm your email to start syncing: open the link we sent to $email, then choose Sync now."
     override val confirmResend = "Send the link again"
@@ -1920,6 +1924,10 @@ object Swedish : Strings {
         SyncFailure.SIGNED_OUT -> "Servern loggade ut dig. Logga in igen för att fortsätta synka."
         SyncFailure.REJECTED -> "Servern avvisade senaste synken. Kontrollera att appen och servern är uppdaterade."
         SyncFailure.EMAIL_NOT_VERIFIED -> "Inte synkat än: din e-post är inte bekräftad."
+        SyncFailure.E2EE_REQUIRED -> "Det här kontot är krypterat. Ange återställningsnyckeln för att synka."
+        SyncFailure.E2EE_WRONG_KEY -> "Krypteringsnyckeln har ändrats. Ange den nya återställningsnyckeln för att synka."
+        SyncFailure.E2EE_MIGRATING -> "Krypteringen ändras. Synken försöker igen senare."
+        SyncFailure.E2EE_INVALID -> "Den krypterade synkningen kunde inte läsas. Kontrollera att appen och servern är uppdaterade."
     }
     override fun confirmEmail(email: String): String = "Bekräfta din e-post för att börja synka: öppna länken vi skickade till $email och välj sedan Synka nu."
     override val confirmResend = "Skicka länken igen"

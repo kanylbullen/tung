@@ -498,6 +498,10 @@ private fun syncStatusText(sync: SyncState): String {
         SyncFailure.SIGNED_OUT -> return stringResource(Res.string.sync_error_signed_out)
         SyncFailure.REJECTED -> return stringResource(Res.string.sync_error_rejected)
         SyncFailure.EMAIL_NOT_VERIFIED -> return stringResource(Res.string.sync_error_email_not_verified)
+        SyncFailure.E2EE_REQUIRED -> return stringResource(Res.string.sync_error_e2ee_required)
+        SyncFailure.E2EE_WRONG_KEY -> return stringResource(Res.string.sync_error_e2ee_wrong_key)
+        SyncFailure.E2EE_MIGRATING -> return stringResource(Res.string.sync_error_e2ee_migrating)
+        SyncFailure.E2EE_INVALID -> return stringResource(Res.string.sync_error_e2ee_invalid)
         null -> Unit
     }
     val at = sync.lastSyncAt ?: return stringResource(Res.string.sync_status_never)

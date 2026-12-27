@@ -32,6 +32,18 @@ enum class SyncFailure(val key: String) {
      * opened goes through.
      */
     EMAIL_NOT_VERIFIED("email_not_verified"),
+
+    /** 403 `e2ee_required`: the account is encrypted and the client has no key yet. */
+    E2EE_REQUIRED("e2ee_required"),
+
+    /** 403 `e2ee_wrong_key`: the key id changed; the client must use the new recovery key. */
+    E2EE_WRONG_KEY("e2ee_wrong_key"),
+
+    /** 403 `e2ee_migrating`: encryption is being turned on, off or changed. Retried later. */
+    E2EE_MIGRATING("e2ee_migrating"),
+
+    /** An encrypted response failed to decrypt or validate. Not retried; the cursor is kept. */
+    E2EE_INVALID("e2ee_invalid"),
     ;
 
     companion object {

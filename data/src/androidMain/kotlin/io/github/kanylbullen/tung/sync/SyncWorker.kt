@@ -106,8 +106,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         return when (val result = client.syncOnce()) {
             is SyncResult.Success, SyncResult.NotSignedIn -> Result.success()
             is SyncResult.Failed -> when (result.failure) {
-                SyncFailure.NETWORK, SyncFailure.SERVER -> Result.retry()
-                SyncFailure.SIGNED_OUT, SyncFailure.REJECTED, SyncFailure.EMAIL_NOT_VERIFIED -> Result.failure()
+                SyncFailure.NETWORK, SyncFailure.SERVER, SyncFailure.E2EE_MIGRATING -> Result.retry()
+                SyncFailure.SIGNED_OUT, SyncFailure.REJECTED, SyncFailure.EMAIL_NOT_VERIFIED,
+                SyncFailure.E2EE_REQUIRED, SyncFailure.E2EE_WRONG_KEY, SyncFailure.E2EE_INVALID -> Result.failure()
             }
         }
     }
