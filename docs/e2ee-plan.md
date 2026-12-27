@@ -50,8 +50,10 @@ Proposal: the web app gets its own origin before encryption ships on the web
   before anything is encrypted.
 - The encryption key is derived from it with HKDF-SHA256. Each row is
   encrypted with AES-256-GCM and a new random 96-bit nonce.
-- The server stores a `key_id` and an encrypted check value, so a new device
-  can tell that the entered key is right.
+- The server stores a `key_id` and an encrypted check value. The sign-in
+  answer and `GET /me` carry both, so a new device can fetch them before its
+  first sync and tell that the entered key is right; every sync carries that
+  `key_id`.
 - Storage: phones and watches keep the recovery key itself, so they can hand
   it to a watch (Android: encrypted with a Keystore key; Apple: Keychain, this
   device only). The browser keeps only the derived key, non-exportable, in
@@ -64,7 +66,7 @@ Proposal: the web app gets its own origin before encryption ships on the web
 | --- | --- |
 | Phone or browser | The user types or pastes the recovery key |
 | Wear OS in companion mode | Not needed: it talks to the phone, not the server |
-| Wear OS standalone | A Data Layer **message** from the paired phone (not a DataItem, which persists) |
+| Wear OS standalone | A Data Layer **message** from the paired phone (not a DataItem, which persists), acknowledged by the watch and retried until delivered |
 | Apple Watch | WatchConnectivity from the iPhone (does not exist yet, must be built) |
 | Wear OS without a paired phone | Not supported with encryption in the first version |
 
@@ -105,7 +107,7 @@ change. `SyncLoop` and the clients' UI do:
   other fields are already optional on the wire.
 - `enc` holds a format version, the nonce and the ciphertext of the row's
   JSON. The additional authenticated data binds it to the user id, table, id,
-  `updated_at` and `deleted_at`.
+  `updated_at`, `deleted_at`, the format version and the `key_id`.
 - Tombstones are encrypted too (an empty payload), so the server cannot make
   up deletions.
 - The request carries the `key_id`. For an encrypted account the server
@@ -143,11 +145,11 @@ server's `SYNC_MAX_BODY_BYTES` (8 MiB), or the planner also chunks by size.
 - A size limit per `enc` value and a storage quota per account, since the
   server can no longer validate content.
 - `403 e2ee_enabled` from MCP, `/api/v1/commands`, the REST routes for
-  training data and `/api/v1/export`.
-- When encryption is turned on, API and `mcp:` tokens and OAuth grants are
-  revoked, and no new ones can be made. They share `api_tokens` with the app's
-  logins: keep every `session` and `watch` token, or the migrating device is
-  signed out and forgets the key it just made.
+  training data and `/api/v1/export`, in `migrating` as well as when
+  encryption is on. When migration starts, API and `mcp:` tokens and OAuth
+  grants are revoked, and no new ones can be made. They share `api_tokens`
+  with the app's logins: keep every `session` and `watch` token, or the
+  migrating device is signed out and forgets the key it just made.
 - Every new route goes in `openapi.yaml` and gets a body limit.
 - The id of a copied catalogue exercise is derived from its name, so the server
   can guess which exercises got their own rest time. Accepted.
@@ -163,8 +165,9 @@ The server's plaintext is deleted only once it holds an encrypted copy of every
 row, so an interruption loses nothing.
 
 1. The device creates the key, the user saves it, the device syncs.
-2. The account enters the state `migrating`. Plaintext writes from other
-   devices are refused.
+2. The account enters the state `migrating`. Every plaintext write on every
+   route (sync, REST, commands, MCP) is refused, including from the migrating
+   device; only the encrypted migration upload is accepted.
 3. The device pulls everything from cursor 0, so that it also has the server's
    tombstones, then uploads every row and tombstone encrypted. Its local
    tombstones alone may not cover them all.
@@ -183,7 +186,7 @@ must say so.
 ## Told to the user before turning it on
 
 - Own AI agents over MCP and scripts against the API stop working.
-- The server export goes away.
+- The server export goes away; export moves to the device (stages 3 to 5).
 - A password reset does not bring the data back without the recovery key.
 - A Wear watch without a paired phone cannot be used.
 
@@ -195,9 +198,9 @@ Nothing is visible to users before stage 3. UI strings are English and Swedish.
 | --- | --- | --- |
 | 1 | Crypto, protocol, row validation and the active-program rule in `core`, the new sync failures, test vectors, builds for every target, the tests above | |
 | 2 | Server: table, account states, turn on and off, change key, reset, refusals for MCP, API and export | 1 |
-| 3 | Android: turn on and off, key entry and storage, Wear through the phone | 2 |
-| 4 | Web, on an origin separate from the landing page | 2 |
-| 5 | iPhone and Apple Watch | 2 |
+| 3 | Android: turn on and off, key entry and storage, Wear through the phone, client-side export | 2 |
+| 4 | Web, on an origin separate from the landing page, client-side export | 2 |
+| 5 | iPhone and Apple Watch, client-side export | 2 |
 | 6 | Privacy page, threat model, manual, `docs/architecture.md` | 3 to 5 |
 
 For the crypto, the proposal is
@@ -209,8 +212,6 @@ and watchOS with this repository has not been tried.
 
 Build on the proposal unless the owner says otherwise.
 
-- A client-side export of the user's own data? Proposal: yes, in stage 3, so
-  export does not just disappear.
 - Purge old server backups when someone turns it on? Proposal: no, they rotate
   out as usual.
 - A local MCP bridge later? Proposal: wait until someone misses it.

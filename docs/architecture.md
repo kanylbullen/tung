@@ -78,7 +78,7 @@
 | AI | MCP first: the user's own assistant reads history and saves programs via `save_routine`. In-app as a second choice with BYOK, operator key or a small free budget | See the AI features section. MCP means we do not pay for tokens and the feature comes along with self-hosting; same validation whichever route |
 | Ongoing workout and push | Ongoing notification on the phone and Ongoing Activity on the watch for any workout in progress; server push as an empty "sync now" over FCM and UnifiedPush, both supported, app chooses | A workout started by an assistant must show up on the phone at once; the empty signal keeps Private mode intact; both transports because most phones have Google services and some deliberately do not |
 | Private mode | Optional E2EE per account, with a generated recovery key; no MCP or training-data API for encrypted accounts (`e2ee-plan.md`) | Protects the data from the operator of the public instance; the price is losing assistants and the API, said up front. Planned after the Standard beta |
-| Personal data | Never leaves the device unless sync is on. JSON export at any time. No analytics or telemetry in the app | It is the only part that is not open, and it should belong to the user |
+| Personal data | Never leaves the device unless sync is on. JSON export at any time (from the device when the account is encrypted). No analytics or telemetry in the app | It is the only part that is not open, and it should belong to the user |
 
 ## Import from other apps
 
