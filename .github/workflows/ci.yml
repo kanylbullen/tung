@@ -72,8 +72,8 @@ jobs:
       # and the app's unit tests, including the Robolectric flow tests.
       # The watch app (wear/, with its own unit tests) is in both as well.
       # core's, data's and ui's iOS klibs are compiled too (cross-compiled, no Mac):
-      # that is what proves their commonMain has no JVM-only code (CLAUDE.md,
-      # "core/" and "data/"). The web app has its own job below.
+      # that is what proves their commonMain has no JVM-only code (docs/manual,
+      # "core/" and "data/", in layers.md). The web app has its own job below.
       - name: Build debug APK, compile core, data and ui for iOS, data for watchOS, and run unit tests
         run: ./gradlew assembleDebug :wear:assembleDebug :core:compileKotlinIosArm64 :core:compileKotlinIosSimulatorArm64 :data:compileKotlinIosArm64 :data:compileKotlinIosSimulatorArm64 :ui:compileKotlinIosArm64 :ui:compileKotlinIosSimulatorArm64 :data:compileKotlinWatchosArm64 :data:compileKotlinWatchosDeviceArm64 :data:compileKotlinWatchosSimulatorArm64 test -x :server:test --no-daemon --stacktrace
 
@@ -295,6 +295,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash .github/review-team/scripts/test-resolve-pr.sh
       - run: bash .github/review-team/scripts/test-build-comment.sh
+      # Claude Code, Antigravity and OpenCode get the same context (AGENTS.md).
+      - run: scripts/check-agent-context.sh
 
   # Release code, as Play gets it. The flow tests run unminified, so a missing
   # R8 keep rule or a manifest problem shows nowhere else until a phone has
@@ -325,7 +327,7 @@ jobs:
   # Starts the minified phone app on an emulator and checks that it stays up.
   # Not part of "CI passed": emulators flake, and a required flaky check blocks
   # merges. It reports; look at it when it is red. Make it required once it has
-  # been green for a few weeks (CLAUDE.md, "Required checks").
+  # been green for a few weeks (docs/manual/build-test.md, "Required checks").
   launch:
     name: Release build starts (emulator)
     needs: r8
@@ -349,7 +351,7 @@ jobs:
           disable-animations: true
           script: scripts/smoke-launch.sh app-dogfood.apk
 
-  # The one check `main` requires (CLAUDE.md, "Required checks"). A required
+  # The one check `main` requires (docs/manual/build-test.md, "Required checks"). A required
   # check that never runs blocks a pull request for ever, so the rule names this
   # job, which always runs and fails if any job it needs did not succeed
   # (failed, cancelled or skipped), and the jobs behind it can change freely.

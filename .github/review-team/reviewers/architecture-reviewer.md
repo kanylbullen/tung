@@ -3,7 +3,7 @@
 ## Mandate
 
 Does the code land in the right place, with the right boundaries? This
-repository has a set of placements that are already decided (`CLAUDE.md`,
+repository has a set of placements that are already decided (`docs/manual/layers.md`,
 "Layers") — your job is to spot when a change breaks them or grows a new
 parallel structure next to an existing one.
 

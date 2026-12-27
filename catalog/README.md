@@ -153,7 +153,7 @@ for a local copy). The output is deterministic for the same input, but follows
 ## Import aliases
 
 `aliases/<source>.json` maps another app's exercise names to the catalogue,
-for import from that app (CLAUDE.md, "Import"):
+for import from that app (`docs/manual/import.md`):
 
 ```json
 { "source": "jefit", "aliases": { "Barbell Squat": "back_squat", "Dumbbell Squat": "ext:Dumbbell_Squat" } }

@@ -68,7 +68,7 @@ profile, as Xcode does when you run from it.
 ## Apple Watch
 
 `TungWatch/` is the Apple Watch app, a second target in the same project
-(CLAUDE.md, "Apple Watch"). Build and run it in a simulator:
+(`docs/manual/watches.md`, "Apple Watch"). Build and run it in a simulator:
 
 ```sh
 xcodegen

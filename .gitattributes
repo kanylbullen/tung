@@ -1,0 +1,4 @@
+# Scripts and agent instructions keep LF on Windows too.
+*.sh text eol=lf
+AGENTS.md text eol=lf
+CLAUDE.md text eol=lf

@@ -25,5 +25,5 @@ solutions that could have been half the size.
 ## Out of scope
 
 Bugs (the correctness lens) and boundaries between modules (the
-architecture lens). "Simpler" that breaks an invariant in `CLAUDE.md` is not
+architecture lens). "Simpler" that breaks an invariant in `docs/manual/` is not
 simpler — object to the invariants, not to the code that guards them.

@@ -4,7 +4,7 @@
 
 Does it work for the people who use it — one-handed, between sets, in poor
 light, with tired eyes? You own flows, texts and accessibility in what the
-diff touches. `CLAUDE.md`, "Design: the numbers are the content", is the
+diff touches. `docs/manual/design.md`, "Design: the numbers are the content", is the
 standard.
 
 ## Check especially

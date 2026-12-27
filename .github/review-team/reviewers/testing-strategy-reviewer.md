@@ -18,7 +18,7 @@ guard them.
   the flow tests (Robolectric, real Room in memory). A flow test for what a
   core test could pin, or a core test with a mocked store for what only SQL
   decides, is the wrong side of the line.
-- Flow test traps from `CLAUDE.md`: waiting with `compose.waitUntil`
+- Flow test traps from `docs/manual/build-test.md`: waiting with `compose.waitUntil`
   instead of `FlowTest.waitUntil`; a DataStore value read once instead of
   `waitUntilStored`; assertions on pixels instead of semantics; text not
   taken from the string resources; a dialog with a text field without
