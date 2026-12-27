@@ -138,7 +138,7 @@ server's `SYNC_MAX_BODY_BYTES` (8 MiB), or the planner also chunks by size.
 ## Server
 
 - Next Flyway migration (V18 when this was written): table `encrypted_rows`
-  (`user_id`, table, `id`, `updated_at`, `deleted_at`, `enc`, `seq`), with
+  (`user_id`, `key_id`, table, `id`, `updated_at`, `deleted_at`, `enc`, `seq`), with
   `ON DELETE CASCADE` from `users`, the `sync_seq` trigger, and the same
   newer-wins rule. A newer row or tombstone replaces `enc` as well.
 - Every write takes `lockUser`, as today.
@@ -167,7 +167,8 @@ row, so an interruption loses nothing.
 1. The device creates the key, the user saves it, the device syncs.
 2. The account enters the state `migrating`. Every plaintext write on every
    route (sync, REST, commands, MCP) is refused, including from the migrating
-   device; only the encrypted migration upload is accepted.
+   device; only the encrypted migration upload is accepted. The tokens revoked
+   here stay revoked if the user cancels.
 3. The device pulls everything from cursor 0, so that it also has the server's
    tombstones, then uploads every row and tombstone encrypted. Its local
    tombstones alone may not cover them all.
@@ -178,7 +179,14 @@ row, so an interruption loses nothing.
 
 The user can cancel while `migrating`: the encrypted rows are dropped and the
 plaintext is still there. Turning it off is the same path backwards, from a
-device that has the key.
+device that has the key: there `migrating` accepts only the migrating device's
+plaintext upload, and the encrypted rows are deleted once the plaintext covers
+them all.
+
+A key change uploads rows with the same `updated_at` as before, which the
+newer-wins rule would ignore. So `encrypted_rows` is keyed by `key_id` too: the
+new key's rows are written beside the old ones, and the old ones are deleted
+when the new set covers them all (or the new ones, on cancel).
 
 Plaintext in old backups stays until the backups rotate out. The privacy page
 must say so.
