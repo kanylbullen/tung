@@ -193,6 +193,10 @@ from the migration: turning on drops the encrypted rows and keeps the
 plaintext; turning off drops the plaintext upload and keeps the encrypted rows;
 a key change drops the new key's rows and keeps the old ones.
 
+`GET /me` reports the `migrating` state. Phone and web show it in Settings →
+Account with a **Cancel** button, so a migration abandoned by a lost device is
+visible and can be cancelled from another signed-in session.
+
 Turning it off is the same path backwards, from a device that has the key:
 there `migrating` accepts only the migrating device's plaintext upload, and the
 encrypted rows are deleted once the plaintext covers them all.
@@ -224,9 +228,9 @@ Nothing is visible to users before stage 3. UI strings are English and Swedish.
 | PR | Content | Needs |
 | --- | --- | --- |
 | 1 | Crypto, protocol, row validation and the active-program rule in `core`, the new sync failures, test vectors, builds for every target, the tests above | |
-| 2 | Server: table, account states, turn on, turn off, cancel, change key, reset, refusals for MCP, API and export | 1 |
-| 3 | Android: turn on and off, key entry and storage, Wear through the phone, client-side export | 2 |
-| 4 | Web, on an origin separate from the landing page, client-side export | 2 |
+| 2 | Server: table, account states in `/me`, turn on, turn off, cancel, change key, reset, refusals for MCP, API and export | 1 |
+| 3 | Android: turn on and off, key entry and storage, Wear through the phone, client-side export, Account shows `migrating` with Cancel | 2 |
+| 4 | Web, on an origin separate from the landing page, client-side export, Account shows `migrating` with Cancel | 2 |
 | 5 | iPhone and Apple Watch, client-side export | 2 |
 | 6 | Privacy page, threat model, manual, `docs/architecture.md` | 3 to 5 |
 
