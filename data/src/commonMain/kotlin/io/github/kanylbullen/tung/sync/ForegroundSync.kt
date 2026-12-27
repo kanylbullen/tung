@@ -27,7 +27,7 @@ const val FOREGROUND_MAX_BACKOFF_MILLIS = 300_000L
 fun nextForegroundSyncDelay(result: SyncResult?, workoutInProgress: Boolean, previousMillis: Long): Long {
     val normal = if (workoutInProgress) FOREGROUND_SYNC_MILLIS else FOREGROUND_IDLE_SYNC_MILLIS
     val unreachable = result is SyncResult.Failed &&
-        (result.failure == SyncFailure.NETWORK || result.failure == SyncFailure.SERVER)
+        (result.failure == SyncFailure.NETWORK || result.failure == SyncFailure.SERVER || result.failure == SyncFailure.E2EE_MIGRATING)
     return if (unreachable) (previousMillis * 2).coerceIn(normal, FOREGROUND_MAX_BACKOFF_MILLIS) else normal
 }
 

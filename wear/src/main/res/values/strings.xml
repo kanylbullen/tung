@@ -82,6 +82,10 @@
     <string name="sync_error_signed_out">Signed out by the server. Link the watch again.</string>
     <string name="sync_error_rejected">The server refused the sync.</string>
     <string name="sync_error_email_not_verified">Confirm your email on the phone first.</string>
+    <string name="sync_error_e2ee_required">This account is encrypted. Enter the recovery key on the phone.</string>
+    <string name="sync_error_e2ee_wrong_key">The encryption key changed. Enter the new recovery key on the phone.</string>
+    <string name="sync_error_e2ee_migrating">Encryption is being changed. Tries again later.</string>
+    <string name="sync_error_e2ee_invalid">Could not read the encrypted sync.</string>
     <string name="sign_out">Sign out</string>
     <string name="standalone_explainer">Link the watch to your Tung server to log without the phone.</string>
     <string name="link_to_server">Link to %1$s</string>

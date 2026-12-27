@@ -55,6 +55,12 @@ kotlin {
             // against 0.6, core's Instant and Clock calls were left unlinked there. Instant
             // and Clock are kotlin.time's since 0.7.
             api("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1")
+            // End-to-end encryption (docs/e2ee-plan.md): AES-GCM, HKDF, SHA-256 and a
+            // platform CSPRNG behind one multiplatform API. 0.5.0 is the last line built
+            // with Kotlin 2.2; 0.6.0 needs 2.3.
+            implementation("dev.whyoleg.cryptography:cryptography-core:0.5.0")
+            implementation("dev.whyoleg.cryptography:cryptography-provider-optimal:0.5.0")
+            implementation("dev.whyoleg.cryptography:cryptography-random:0.5.0")
         }
         // The portable tests: kotlin.test, run on the JVM, in the browser (JS) and on the iOS
         // simulator, so a platform difference in commonMain (a regex Kotlin/Native lacks) fails

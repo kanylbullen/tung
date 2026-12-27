@@ -703,6 +703,10 @@
     <string name="sync_email">Email</string>
     <string name="sync_error_credentials">Wrong email or password.</string>
     <string name="sync_error_email_not_verified">Not synced yet: your email is not confirmed.</string>
+    <string name="sync_error_e2ee_required">This account is encrypted. Enter the recovery key to sync.</string>
+    <string name="sync_error_e2ee_wrong_key">The encryption key changed. Enter the new recovery key to sync.</string>
+    <string name="sync_error_e2ee_migrating">Encryption is being changed. Sync tries again later.</string>
+    <string name="sync_error_e2ee_invalid">The encrypted sync data could not be read. Check that the app and the server are up to date.</string>
     <string name="sync_error_exists">There is already an account with that email. Sign in instead.</string>
     <string name="sync_error_fields">Enter your email and password.</string>
     <string name="sync_error_google_failed">Google sign-in did not work. Try again, or use your email and password.</string>

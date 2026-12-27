@@ -2,6 +2,7 @@ package io.github.kanylbullen.tung.core.sync
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 // The sync protocol between the app and tung-server (issue #25):
 // `POST /api/v1/sync` with a [SyncRequest], answered with a [SyncResponse].
@@ -23,11 +24,20 @@ const val DEVICE_HEADER = "X-Tung-Device"
 /** The most rows one request may push; the server answers 413 above it. */
 const val SYNC_MAX_ROWS = 20_000
 
+/** The JSON of the wire: full rows (nulls and defaults written), unknown keys from a newer server ignored. */
+val SyncJson: Json = Json {
+    encodeDefaults = true
+    explicitNulls = true
+    ignoreUnknownKeys = true
+}
+
 @Serializable
 data class SyncRequest(
     /** The cursor from the previous response; 0 on the first sync. */
     val cursor: Long = 0,
     val changes: SyncChanges = SyncChanges(),
+    /** The account's encryption key id; null for a plaintext account, required for an encrypted one. */
+    @SerialName("key_id") val keyId: String? = null,
 )
 
 @Serializable
@@ -66,6 +76,8 @@ data class SyncExercise(
     @SerialName("rest_seconds") val restSeconds: Int? = null,
     @SerialName("updated_at") val updatedAt: Long,
     @SerialName("deleted_at") val deletedAt: Long? = null,
+    /** The encrypted row (docs/e2ee-plan.md); null on a plaintext row. */
+    val enc: String? = null,
 )
 
 @Serializable
@@ -104,6 +116,7 @@ data class SyncWorkout(
      */
     @SerialName("import_source") val importSource: String? = null,
     @SerialName("import_batch_id") val importBatchId: String? = null,
+    val enc: String? = null,
 )
 
 @Serializable
@@ -114,6 +127,7 @@ data class SyncWorkoutExercise(
     val position: Int? = null,
     @SerialName("updated_at") val updatedAt: Long,
     @SerialName("deleted_at") val deletedAt: Long? = null,
+    val enc: String? = null,
 )
 
 @Serializable
@@ -126,6 +140,7 @@ data class SyncSet(
     val completed: Boolean? = null,
     @SerialName("updated_at") val updatedAt: Long,
     @SerialName("deleted_at") val deletedAt: Long? = null,
+    val enc: String? = null,
 )
 
 @Serializable
@@ -135,6 +150,7 @@ data class SyncRoutine(
     @SerialName("last_used_at") val lastUsedAt: Long? = null,
     @SerialName("updated_at") val updatedAt: Long,
     @SerialName("deleted_at") val deletedAt: Long? = null,
+    val enc: String? = null,
 )
 
 @Serializable
@@ -147,6 +163,7 @@ data class SyncRoutineExercise(
     @SerialName("target_reps") val targetReps: Int? = null,
     @SerialName("updated_at") val updatedAt: Long,
     @SerialName("deleted_at") val deletedAt: Long? = null,
+    val enc: String? = null,
 )
 
 @Serializable
@@ -157,6 +174,7 @@ data class SyncProgram(
     @SerialName("is_active") val isActive: Boolean? = null,
     @SerialName("updated_at") val updatedAt: Long,
     @SerialName("deleted_at") val deletedAt: Long? = null,
+    val enc: String? = null,
 )
 
 @Serializable
@@ -168,4 +186,5 @@ data class SyncProgramDay(
     val weekdays: Int? = null,
     @SerialName("updated_at") val updatedAt: Long,
     @SerialName("deleted_at") val deletedAt: Long? = null,
+    val enc: String? = null,
 )

@@ -71,8 +71,8 @@ from the checkout.
   others get `is_active = false` with `GREATEST(now, updated_at + 1)`, so the
   trigger gives them a new `seq` and the losing device gets the correction
   on its next pull (or in the same answer when its own push lost).
-- **Sync** (`POST /api/v1/sync`, `SyncStore.kt`, validation in
-  `SyncValidation.kt`, protocol types in `core/.../sync/SyncProtocol.kt`,
+- **Sync** (`POST /api/v1/sync`, `SyncStore.kt`, validation in core's
+  `sync/SyncValidation.kt`, protocol types in `core/.../sync/SyncProtocol.kt`,
   shared with the app): one transaction per request. Every pushed row goes
   through the row rule (newer `updated_at` wins, equal or older is ignored
   and the stored row is sent back); a tombstone (`deleted_at` set) sets
