@@ -184,6 +184,11 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties   # once, gitignored
 
 CI runs the same build on every pull request.
 
+## Support
+
+If Tung is useful to you, you can
+[buy me a beer](https://beer.xuper.fun/).
+
 ## Licence
 
 The code is free software under **GNU AGPL-3.0-or-later**, see
