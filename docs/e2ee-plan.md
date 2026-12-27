@@ -58,8 +58,9 @@ Proposal: the web app gets its own origin before encryption ships on the web
 - Storage: phones and watches keep the recovery key itself, so they can hand
   it to a watch (Android: encrypted with a Keystore key; Apple: Keychain, this
   device only). The browser keeps only the derived key, non-exportable, in
-  IndexedDB. Signing out forgets it, and so does a device whose token the
-  server rejects (401).
+  IndexedDB. An explicit sign-out forgets it; a 401 does not, because a
+  password reset revokes every token and would otherwise erase it on every
+  device at once.
 
 ### Getting the key to a new device
 
@@ -116,9 +117,9 @@ These are fixed in stage 1, with test vectors in `core`:
   serialized with `SyncJson`'s settings (`encodeDefaults`, `explicitNulls`,
   snake_case); a tombstone is an empty payload.
 - Keys are bound to `(serverUrl, userId)` like `DataOwner` and removed on
-  sign-out, 401, account switch/"Delete them", wipe and reset. During a key
-  change the old key stays under a pending entry until the change completes or
-  is cancelled.
+  explicit sign-out, account switch/"Delete them", wipe and reset. A 401 keeps
+  the key. During a key change the old key stays under a pending entry until
+  the change completes or is cancelled.
 
 ## Wire format and sync
 
@@ -151,6 +152,16 @@ change. `SyncLoop` and the clients' UI do:
   the migration upload carries the new one; ordinary pushes are refused.
 - Newer `updated_at` still wins, per row. `SyncPlanner` still orders parents
   first, on the plaintext rows before they are encrypted.
+- The server's `keepWhenNull` fields (`started_by`, `avg_heart_rate`,
+  `max_heart_rate`, `active_calories`, `health_connect_id`, `import_source`,
+  `import_batch_id`) move to clients, because the server cannot see them inside
+  ciphertext. Before encrypting a pushed row, a client fills each null field
+  from its local row; when a newer decrypted row carries null for one, it keeps
+  its local value (as `SyncWorkout.toEntity` does today), writes the row dirty
+  at `updated_at + 1` if it supplied a missing value, and every device makes
+  the same correction. Test in stage 1 with two devices: one has the values,
+  the other pushes a newer edit with nulls, and both plus a fresh device keep
+  every value.
 - The client validates rows after decrypting and keeps its own parent checks.
   The row rules are in `server/.../SyncValidation.kt` today (core only
   validates commands), so stage 1 moves them to core for the server and every
@@ -168,7 +179,9 @@ change. `SyncLoop` and the clients' UI do:
   same rows. Test that two devices converge.
 
 To test in stage 1: a full chunk of `SYNC_MAX_ROWS` encrypted rows fits the
-server's `SYNC_MAX_BODY_BYTES` (8 MiB), or the planner also chunks by size.
+server's `SYNC_MAX_BODY_BYTES` (8 MiB), or the planner also chunks by size;
+and the two-device `keepWhenNull` test above, where a newer edit with nulls
+never erases any of the seven fields.
 
 ## Server
 
