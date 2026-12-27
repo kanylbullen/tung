@@ -86,8 +86,8 @@ internal const val SITE_CSP =
 
 /**
  * [SITE_CSP] for a server with visit counting on: the tracker's origin may be
- * loaded and reported to. Only [SITE_PAGE_FILES] set it; the email links'
- * pages, whose addresses carry a token, never load the tracker.
+ * loaded and reported to. Only the landing page gets it; no other page loads
+ * the tracker.
  */
 internal fun siteCsp(analytics: AnalyticsConfig?): String =
     if (analytics == null) SITE_CSP

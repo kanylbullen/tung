@@ -110,7 +110,7 @@ data class ServerConfig(
     val mailer: Mailer? = null,
     /**
      * `TUNG_ANALYTICS_SCRIPT_URL` with `TUNG_ANALYTICS_WEBSITE_ID`: visit
-     * counting on the site's plain pages with the operator's own tracker
+     * counting on the landing page with the operator's own tracker
      * (Tianji or a compatible one). Null, the default, loads nothing.
      */
     val analytics: AnalyticsConfig? = null,

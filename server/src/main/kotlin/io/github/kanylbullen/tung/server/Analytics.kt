@@ -2,9 +2,9 @@ package io.github.kanylbullen.tung.server
 
 import java.net.URI
 
-/** The tracker the site's plain pages load: its script's [scriptUrl] and the [websiteId] it reports as. */
+/** The tracker the landing page loads: its script's [scriptUrl] and the [websiteId] it reports as. */
 data class AnalyticsConfig(val scriptUrl: String, val websiteId: String) {
-    /** `https://host[:port]`, what the pages' CSP has to name: the script comes from there and reports there. */
+    /** `https://host[:port]`, what the page's CSP has to name: the script comes from there and reports there. */
     val origin: String = URI(scriptUrl).let { "https://${it.rawAuthority}" }
 
     /** Do Not Track is respected; both values are checked by [of], so neither can leave its attribute. */

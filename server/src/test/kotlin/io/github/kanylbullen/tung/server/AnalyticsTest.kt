@@ -24,29 +24,28 @@ class AnalyticsTest {
     }
 
     @Test
-    fun withAnalyticsThePlainPagesLoadTheTrackerAndSaySo() = tungTest(analytics = analytics) {
-        for (path in SITE_PAGE_FILES.keys) {
-            val response = client.get(path)
-            val html = response.bodyAsText()
-            assertTrue(analytics.scriptTag in html, path)
-            assertFalse("counted:" in html, "$path: a block marker is left")
-            assertEquals(listOf(siteCsp(analytics)), response.headers.getAll(CSP_HEADER), path)
-        }
+    fun withAnalyticsTheLandingPageAloneLoadsTheTracker() = tungTest(analytics = analytics) {
+        val landing = client.get("/")
+        assertTrue(analytics.scriptTag in landing.bodyAsText())
+        assertEquals(listOf(siteCsp(analytics)), landing.headers.getAll(CSP_HEADER))
         assertTrue("script-src 'self' https://stats.example.org;" in siteCsp(analytics))
         assertTrue("connect-src 'self' https://stats.example.org;" in siteCsp(analytics))
+        for (path in SITE_PAGES - "/") {
+            val response = client.get(path)
+            assertFalse("stats.example.org" in response.bodyAsText(), path)
+            assertEquals(listOf(SITE_CSP), response.headers.getAll(CSP_HEADER), path)
+        }
+    }
+
+    @Test
+    fun withAnalyticsTheTextsSayTheFrontPageCounts() = tungTest(analytics = analytics) {
+        for (path in SITE_PAGE_FILES.keys) {
+            assertFalse("counted:" in client.get(path).bodyAsText(), "$path: a block marker is left")
+        }
         val privacy = client.get("/privacy").bodyAsText()
         assertTrue("Visit statistics" in privacy && "Besöksstatistik" in privacy)
         assertFalse("on this site.</p>" in privacy)
         assertFalse("Zero tracking" in client.get("/").bodyAsText())
-    }
-
-    @Test
-    fun thePagesWithATokenInTheirAddressNeverLoadTheTracker() = tungTest(analytics = analytics) {
-        for (path in EMAIL_LINK_PAGES) {
-            val response = client.get("$path?token=nothing")
-            assertFalse("stats.example.org" in response.bodyAsText(), path)
-            assertEquals(listOf(SITE_CSP), response.headers.getAll(CSP_HEADER), path)
-        }
     }
 
     @Test
