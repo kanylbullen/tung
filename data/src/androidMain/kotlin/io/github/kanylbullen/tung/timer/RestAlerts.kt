@@ -21,8 +21,10 @@ import io.github.kanylbullen.tung.data.TungHost
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * What happens when a rest is over: a vibration always, and a "Rest over"
- * notification when the app is not on screen and notifications are allowed.
+ * What happens when a rest is over: with the app in the background and
+ * notifications allowed, a "Rest over" notification whose channel vibrates (the
+ * system's own path, which it does not drop for a background app); otherwise
+ * (on screen, or no notification) the app vibrates itself, as an alarm.
  * Tapping the notification opens the active workout ([TungHost.openWorkoutIntent]).
  *
  * Both the alarm ([RestTimerReceiver]) and the countdown on screen can get
@@ -30,7 +32,9 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object RestAlerts {
 
-    const val CHANNEL_ID = "rest_timer"
+    /** The channel vibrates itself (#215); the first one, "rest_timer", did not, so it is replaced, not changed. */
+    const val CHANNEL_ID = "rest_timer_alert"
+    private const val OLD_CHANNEL_ID = "rest_timer"
     const val NOTIFICATION_ID = 1
 
     /** Duration pattern: three short pulses, strong enough to feel through a pocket. */
@@ -40,9 +44,10 @@ object RestAlerts {
 
     fun restOver(context: Context, workoutId: String, endsAtMillis: Long) {
         if (lastAlerted.getAndSet(endsAtMillis) == endsAtMillis) return
-        vibrate(context)
-        val host = context.applicationContext as? TungHost ?: return
-        if (!host.isInForeground) notify(context, host, workoutId)
+        val host = context.applicationContext as? TungHost
+        // The channel's own vibration is the buzz when the notification is posted: a second one from here would double it.
+        val notified = host != null && !host.isInForeground && notify(context, host, workoutId)
+        if (!notified) vibrate(context)
     }
 
     fun cancelNotification(context: Context) {
@@ -74,13 +79,17 @@ object RestAlerts {
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
 
-    private fun notify(context: Context, host: TungHost, workoutId: String) {
+    private fun notify(context: Context, host: TungHost, workoutId: String): Boolean {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         val manager = NotificationManagerCompat.from(context)
-        if (!allowed || !manager.areNotificationsEnabled()) return
+        if (!allowed || !manager.areNotificationsEnabled()) return false
         ensureChannel(context)
+        // The user can switch the channel, or just its vibration, off in the system's settings: then the
+        // notification is no buzz (or no alert at all), so the app vibrates itself as before.
+        val channel = context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(CHANNEL_ID)
+        if (channel != null && (channel.importance == NotificationManager.IMPORTANCE_NONE || !channel.shouldVibrate())) return false
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -97,24 +106,27 @@ object RestAlerts {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        try {
+        return try {
             manager.notify(NOTIFICATION_ID, notification)
+            true
         } catch (_: SecurityException) {
-            // Permission withdrawn between the check and the call; the vibration already went off.
+            // Permission withdrawn between the check and the call: the caller vibrates instead.
+            false
         }
     }
 
     private fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        manager.deleteNotificationChannel(OLD_CHANNEL_ID)
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.rest_channel_name),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = context.getString(R.string.rest_channel_description)
-            // The alert vibrates itself, also when no notification is posted; the channel must not add a second buzz.
-            enableVibration(false)
+            enableVibration(true)
+            vibrationPattern = PATTERN
         }
         manager.createNotificationChannel(channel)
     }
