@@ -113,7 +113,8 @@ change. `SyncLoop` and the clients' UI do:
 - The request carries the `key_id`. For an encrypted account the server
   refuses a sync, pull or push, without it (`403 e2ee_required`, which older
   apps show as an error) or with another one (`403 e2ee_wrong_key`, after a
-  key change).
+  key change). While `migrating` between keys, pulls use the old `key_id` and
+  the migration upload carries the new one; ordinary pushes are refused.
 - Newer `updated_at` still wins, per row. `SyncPlanner` still orders parents
   first, on the plaintext rows before they are encrypted.
 - The client validates rows after decrypting and keeps its own parent checks.
@@ -138,12 +139,15 @@ server's `SYNC_MAX_BODY_BYTES` (8 MiB), or the planner also chunks by size.
 ## Server
 
 - Next Flyway migration (V18 when this was written): table `encrypted_rows`
-  (`user_id`, `key_id`, table, `id`, `updated_at`, `deleted_at`, `enc`, `seq`), with
-  `ON DELETE CASCADE` from `users`, the `sync_seq` trigger, and the same
-  newer-wins rule. A newer row or tombstone replaces `enc` as well.
+  (`user_id`, `key_id`, `table_name`, `id`, `updated_at`, `deleted_at`, `enc`,
+  `seq`), primary key `(user_id, key_id, table_name, id)`, with `ON DELETE
+  CASCADE` from `users`, the `sync_seq` trigger, and the same newer-wins rule
+  filtered by `key_id`. A newer row or tombstone replaces `enc` as well.
 - Every write takes `lockUser`, as today.
 - A size limit per `enc` value and a storage quota per account, since the
-  server can no longer validate content.
+  server can no longer validate content. While a migration or key change runs,
+  the quota counts the target set only (plaintext or the new `key_id`), so both
+  copies can coexist for an account near its quota.
 - `403 e2ee_enabled` from MCP, `/api/v1/commands`, the REST routes for
   training data and `/api/v1/export`, in `migrating` as well as when
   encryption is on. When migration starts, API and `mcp:` tokens and OAuth
@@ -186,7 +190,12 @@ them all.
 A key change uploads rows with the same `updated_at` as before, which the
 newer-wins rule would ignore. So `encrypted_rows` is keyed by `key_id` too: the
 new key's rows are written beside the old ones, and the old ones are deleted
-when the new set covers them all (or the new ones, on cancel).
+when the new set covers them all (or the new ones, on cancel). All reads and
+the newer-wins comparison filter on the request's `key_id`. While the change
+is `migrating`, `GET /me` and the sign-in answer carry both the old and the new
+`key_id` and check value; after cutover they carry only the new one, and on
+cancel only the old. The migrating device keeps the old key until the change
+is complete or cancelled.
 
 Plaintext in old backups stays until the backups rotate out. The privacy page
 must say so.
