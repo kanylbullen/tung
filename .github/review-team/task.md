@@ -10,8 +10,8 @@ You are reviewing PR #@PR@ in kanylbullen/tung (head @SHA@). The working copy
 you are in — `@WORKTREE@` — is on the PR's merge state. Start by reading the
 whole diff: `@DIFF@`. Then read the files concerned in the working copy, and
 feel free to run read-only commands (`git log`, `git blame`, `grep`), until
-your findings stand on firm ground. `CLAUDE.md` at the root is the
-repository's manual: its rules and traps are the conventions you review
+your findings stand on firm ground. `AGENTS.md` at the root is the
+repository's entry point and maps to its manual in `docs/manual/`: its rules and traps are the conventions you review
 against.
 
 You must NOT change any file in the repository. The only file you write is

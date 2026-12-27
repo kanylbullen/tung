@@ -4,7 +4,7 @@ Applied 2026-11-18 by the agent after the owner's approval (a repository setting
 part of any PR). Before it, `main` had no protection and
 no rulesets, so `gh pr merge --auto` merged at once. Now:
 
-- the one required status check is **`CI passed`** (`ci.yml`, see CLAUDE.md,
+- the one required status check is **`CI passed`** (`ci.yml`, see docs/manual/build-test.md,
   "Required checks and smoke tests");
 - the branch must be up to date with `main` before merging is **off** (the
   owner merges several PRs a day; turn it on if a green PR ever breaks `main`);
