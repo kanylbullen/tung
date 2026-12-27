@@ -96,7 +96,9 @@ change. `SyncLoop` and the clients' UI do:
 
 - Today every 403 except `email_not_verified` becomes `SyncFailure.REJECTED`.
   `e2ee_required` and `e2ee_wrong_key` need their own `SyncFailure` values, and
-  each client has to ask for the key when it sees them.
+  each client has to ask for the key when it sees them. `e2ee_migrating` gets a
+  retryable failure of its own: clients do not map it to `REJECTED` and do not
+  show an error; the next scheduled sync tries again.
 - `SyncLoop` turns any exception from the transport into "unreachable" and
   retries. A row that fails to decrypt or validate needs its own failure: the
   whole response is rejected and the cursor is not stored, so no row is skipped
@@ -149,11 +151,13 @@ server's `SYNC_MAX_BODY_BYTES` (8 MiB), or the planner also chunks by size.
   the quota counts the target set only (plaintext or the new `key_id`), so both
   copies can coexist for an account near its quota.
 - `403 e2ee_enabled` from MCP, `/api/v1/commands`, the REST routes for
-  training data and `/api/v1/export`, in `migrating` as well as when
-  encryption is on. When migration starts, API and `mcp:` tokens and OAuth
-  grants are revoked, and no new ones can be made. They share `api_tokens`
-  with the app's logins: keep every `session` and `watch` token, or the
-  migrating device is signed out and forgets the key it just made.
+  training data and `/api/v1/export` when encryption is on. While `migrating`,
+  refused writes on every route (sync, commands, REST, MCP) answer
+  `403 e2ee_migrating`, which clients retry later instead of treating as an
+  error. When migration starts, API and `mcp:` tokens and OAuth grants are
+  revoked, and no new ones can be made. They share `api_tokens` with the app's
+  logins: keep every `session` and `watch` token, or the migrating device is
+  signed out and forgets the key it just made.
 - Every new route goes in `openapi.yaml` and gets a body limit.
 - The id of a copied catalogue exercise is derived from its name, so the server
   can guess which exercises got their own rest time. Accepted.
@@ -170,9 +174,9 @@ row, so an interruption loses nothing.
 
 1. The device creates the key, the user saves it, the device syncs.
 2. The account enters the state `migrating`. Every plaintext write on every
-   route (sync, REST, commands, MCP) is refused, including from the migrating
-   device; only the encrypted migration upload is accepted. The tokens revoked
-   here stay revoked if the user cancels.
+   route (sync, REST, commands, MCP) is refused with `403 e2ee_migrating`,
+   including from the migrating device; only the encrypted migration upload is
+   accepted. The tokens revoked here stay revoked if the user cancels.
 3. The device pulls everything from cursor 0, so that it also has the server's
    tombstones, then uploads every row and tombstone encrypted. Its local
    tombstones alone may not cover them all.
@@ -181,11 +185,17 @@ row, so an interruption loses nothing.
 5. Other devices are asked for the key. App versions without support get an
    error and must be updated.
 
-The user can cancel while `migrating`: the encrypted rows are dropped and the
-plaintext is still there. Turning it off is the same path backwards, from a
-device that has the key: there `migrating` accepts only the migrating device's
-plaintext upload, and the encrypted rows are deleted once the plaintext covers
-them all.
+While `migrating`, any active `session` token of the account may cancel, on
+any phone or web sign-in, including a new sign-in; `watch`, API and MCP tokens
+may not. It needs no key and works when the device that began the migration is
+lost. Cancel rolls back to the state before the migration and drops rows only
+from the migration: turning on drops the encrypted rows and keeps the
+plaintext; turning off drops the plaintext upload and keeps the encrypted rows;
+a key change drops the new key's rows and keeps the old ones.
+
+Turning it off is the same path backwards, from a device that has the key:
+there `migrating` accepts only the migrating device's plaintext upload, and the
+encrypted rows are deleted once the plaintext covers them all.
 
 A key change uploads rows with the same `updated_at` as before, which the
 newer-wins rule would ignore. So `encrypted_rows` is keyed by `key_id` too: the
@@ -214,7 +224,7 @@ Nothing is visible to users before stage 3. UI strings are English and Swedish.
 | PR | Content | Needs |
 | --- | --- | --- |
 | 1 | Crypto, protocol, row validation and the active-program rule in `core`, the new sync failures, test vectors, builds for every target, the tests above | |
-| 2 | Server: table, account states, turn on and off, change key, reset, refusals for MCP, API and export | 1 |
+| 2 | Server: table, account states, turn on, turn off, cancel, change key, reset, refusals for MCP, API and export | 1 |
 | 3 | Android: turn on and off, key entry and storage, Wear through the phone, client-side export | 2 |
 | 4 | Web, on an origin separate from the landing page, client-side export | 2 |
 | 5 | iPhone and Apple Watch, client-side export | 2 |
