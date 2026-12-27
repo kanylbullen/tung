@@ -10,7 +10,7 @@ screens use, no React.
 
 What it does today: sign in with email and password, pull the account's
 log, show History. The rest follows in the frame below; the design is
-`CLAUDE.md`, "Web".
+`docs/manual/web.md`.
 
 ## Build
 

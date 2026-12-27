@@ -1,7 +1,7 @@
 # Tung: architecture and direction
 
 *Decided on 2026-10-19. This document describes where the app is heading;
-`CLAUDE.md` describes how it is built right now.*
+`docs/manual/` describes how it is built right now.*
 
 ## Goals
 
@@ -105,7 +105,7 @@ The Jefit column layout is not documented anywhere public; the parser is
 written against a real export, not a guess.
 
 Jefit is implemented (issue #5): the adapter, the alias table, the schema
-and the app flow are described in `CLAUDE.md`, "Import".
+and the app flow are described in `docs/manual/import.md`.
 
 ## Health Connect
 
@@ -158,7 +158,7 @@ anything that does not resolve is returned as a question, not guessed.
 Implemented in `core/command/` (#21): the rules once, in `CommandRules`,
 run by `CommandExecutor` over each platform's `CommandStore` (#87), with the
 app's wrapper in `data/AppCommandHandler.kt` and the server's in
-`server/.../command/ServerCommandHandler.kt`; `CLAUDE.md`, "Commands", is
+`server/.../command/ServerCommandHandler.kt`; `docs/manual/commands.md` is
 the reference for the rules.
 
 ## Voice
@@ -192,7 +192,7 @@ reliably today and in every gym.
 
 The first half (#48) is implemented: the grammar in `core/voice/`, the
 phone's recogniser, the mic and hands-free mode in the active workout, and
-the free-text fallback to the in-app assistant; `CLAUDE.md`, "Voice", is the
+the free-text fallback to the in-app assistant; `docs/manual/ai-voice.md` is the
 reference. Whisper, Home and the watch are later steps.
 
 ## Camera
@@ -360,7 +360,7 @@ do on the device.
   write, and everything a screen computes (This week, estimated 1RM) would
   be a second implementation of a core rule. The price is a second UI, in
   DOM, for every screen; the rules, the sync and the progress maths are
-  written once. `web/`, see `CLAUDE.md`, "Web".
+  written once. `web/`, see `docs/manual/web.md`.
 
 ## Order of work
 

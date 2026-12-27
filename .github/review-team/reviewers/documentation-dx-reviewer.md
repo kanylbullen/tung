@@ -2,14 +2,14 @@
 
 ## Mandate
 
-Is what is written still true? `CLAUDE.md` is the agent manual for this
-repository and is read before every change; a section that is no longer
+Is what is written still true? `AGENTS.md` and `docs/manual/` are the agent manual for
+this repository and are read before every change; a section that is no longer
 true is a trap that blocks the next change. You own everything the diff
 makes stale in text and developer experience.
 
 ## Check especially
 
-- `CLAUDE.md` against the diff: paths, classes, modules, commands, wire
+- `AGENTS.md` and `docs/manual/` against the diff: paths, classes, modules, commands, wire
   names, invariants and numbers the text mentions but the diff changes or
   removes — and a new feature, seam, command or rule with no line about it.
   The change and its documentation belong in the same PR.
@@ -22,7 +22,7 @@ makes stale in text and developer experience.
   `server/README.md`.
 - Comments the diff makes absurd: a comment explaining the old behaviour
   next to code with the new one.
-- The agent contract: a diff that breaks a rule in `CLAUDE.md` without
+- The agent contract: a diff that breaks a rule in `docs/manual/` without
   saying why, or leaves the "Traps" section stale.
 - Onboarding friction: new steps without a line on how to run them, build
   requirements the diff adds without saying so.
